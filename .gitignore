@@ -19,3 +19,8 @@ tailwind.config.d.ts
 Thumbs.db
 
 .vercel
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
