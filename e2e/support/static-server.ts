@@ -1,0 +1,98 @@
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2"
+};
+
+/**
+ * 배포를 흉내 내는 작은 정적 서버.
+ * - 모든 파일에 "매번 확인"(max-age=0, must-revalidate) 캐시 머리말을 붙인다(일반 정적 호스팅 기본값).
+ * - deploy(dir)로 사이트 전체를 다른 빌드로 바꾼다(옛 파일은 사라짐 = 새 배포).
+ */
+export class FakeHost {
+  private server: Server;
+  readonly root = mkdtempSync(join(tmpdir(), "violin-host-"));
+  port = 0;
+
+  constructor() {
+    this.server = createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://x");
+      let path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
+      if (path.endsWith("/")) path += "index.html";
+      const file = join(this.root, path);
+      if (!file.startsWith(this.root) || !existsSync(file) || statSync(file).isDirectory()) {
+        res.writeHead(404, { "Cache-Control": "no-store" });
+        res.end("not found");
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
+        "Cache-Control": "public, max-age=0, must-revalidate"
+      });
+      res.end(readFileSync(file));
+    });
+  }
+
+  async start() {
+    await new Promise<void>((resolve) => this.server.listen(0, "127.0.0.1", resolve));
+    const address = this.server.address();
+    this.port = typeof address === "object" && address ? address.port : 0;
+    return `http://127.0.0.1:${this.port}/`;
+  }
+
+  deploy(dir: string) {
+    for (const name of readdirSync(this.root)) rmSync(join(this.root, name), { recursive: true, force: true });
+    cpSync(dir, this.root, { recursive: true });
+  }
+
+  async stop() {
+    await new Promise<void>((resolve) => this.server.close(() => resolve()));
+    rmSync(this.root, { recursive: true, force: true });
+  }
+}
+
+/**
+ * dist를 복사해 "글자 하나 바뀐 새 빌드"를 만든다.
+ * 실제 재배포처럼 index.html과 주 JS 파일 이름이 바뀐다.
+ * 서비스 워커 생성 스크립트가 있으면(R1 이후) 새 빌드에 맞게 sw.js도 다시 만든다.
+ */
+export function makeVariant(dist: string, label: string, options: { swSource?: string; renameLazyChunk?: boolean } = {}) {
+  const out = mkdtempSync(join(tmpdir(), `violin-${label}-`));
+  cpSync(dist, out, { recursive: true });
+  const htmlPath = join(out, "index.html");
+  let html = readFileSync(htmlPath, "utf8");
+  const main = html.match(/src="\/assets\/(index-[^"]+\.js)"/)?.[1];
+  if (!main) throw new Error("main bundle not found");
+  let js = readFileSync(join(out, "assets", main), "utf8").replaceAll("운지 마스터", `운지 마스터 ${label}`);
+  if (options.renameLazyChunk) {
+    // 소리 엔진(Tone.js)처럼 나중에 불러오는 파일의 이름도 바꿔, 새 배포에는 옛 이름 파일이 없게 만든다
+    const lazy = js.match(/import\("\.\/(index-[^"]+\.js)"\)/)?.[1];
+    if (!lazy) throw new Error("lazy chunk not found");
+    const lazyRenamed = `tone-${label}TEST.js`;
+    writeFileSync(join(out, "assets", lazyRenamed), readFileSync(join(out, "assets", lazy)));
+    rmSync(join(out, "assets", lazy));
+    js = js.replaceAll(`./${lazy}`, `./${lazyRenamed}`);
+  }
+  rmSync(join(out, "assets", main));
+  const renamed = `index-${label}TEST.js`;
+  writeFileSync(join(out, "assets", renamed), js);
+  html = html.replace(main, renamed);
+  writeFileSync(htmlPath, html);
+  if (options.swSource) {
+    writeFileSync(join(out, "sw.js"), readFileSync(options.swSource));
+  } else if (existsSync("scripts/generate-sw.mjs")) {
+    execFileSync(process.execPath, ["scripts/generate-sw.mjs", out], { stdio: "pipe" });
+  }
+  return out;
+}
