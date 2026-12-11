@@ -15,6 +15,12 @@ import {
   XCircle
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import violinBow from "./assets/help/violin-bow.png";
+import violinMute from "./assets/help/violin-mute.png";
+import violinParts from "./assets/help/violin-parts.png";
+import violinPizzicato from "./assets/help/violin-pizzicato.png";
+import violinPosture from "./assets/help/violin-posture.png";
+import violinTuningRange from "./assets/help/violin-tuning-range.png";
 import { Fingerboard } from "./components/Fingerboard";
 import { SelectedNoteCard } from "./components/SelectedNoteCard";
 import { playPitch, vibrate } from "./lib/audio";
@@ -43,32 +49,32 @@ const MODES: Array<{ id: AppMode; label: string; icon: typeof Sparkles }> = [
 
 const HELP_IMAGES = [
   {
-    file: "violin-parts.png",
+    src: violinParts,
     title: "바이올린 부위별 명칭",
     body: "지판, 줄, 브리지, 턱받침의 위치를 먼저 익혀요. 오늘 누르는 손가락 위치는 모두 지판 위에서 움직입니다."
   },
   {
-    file: "violin-bow.png",
+    src: violinBow,
     title: "활의 기본 구조",
     body: "활털이 현을 지나가며 소리를 만들어요. 지판에서 음을 찾은 뒤에는 활이 한 현만 지나가게 천천히 켜보세요."
   },
   {
-    file: "violin-tuning-range.png",
+    src: violinTuningRange,
     title: "튜닝과 음역대",
     body: "기본 조율은 G-D-A-E입니다. 이 앱의 모든 소리는 A4=440Hz와 MIDI 계산으로 만들어집니다."
   },
   {
-    file: "violin-posture.png",
+    src: violinPosture,
     title: "현 잡기와 활 자세",
     body: "손가락은 세게 누르기보다 정확한 위치를 찾는 것이 먼저예요. 어깨와 손목에 힘을 빼고 시작해요."
   },
   {
-    file: "violin-pizzicato.png",
+    src: violinPizzicato,
     title: "피치카토",
     body: "활 없이 손가락으로 현을 뜯어도 음정을 확인할 수 있어요. 처음에는 피치카토로 위치를 익혀도 좋습니다."
   },
   {
-    file: "violin-mute.png",
+    src: violinMute,
     title: "약음기",
     body: "소리를 작게 만드는 도구예요. 조용히 연습해야 할 때도 지판 위치와 계이름 학습은 계속할 수 있습니다."
   }
@@ -752,8 +758,8 @@ function HelpPanel() {
       </h2>
       <div className="help-grid">
         {cards.map((item) => (
-          <article className="help-card" key={item.file}>
-            <img src={encodeURI(`/assets/${item.file}`)} alt={item.title} loading="lazy" />
+          <article className="help-card" key={item.src}>
+            <img src={item.src} alt={item.title} loading="lazy" />
             <div>
               <h3>{item.title}</h3>
               <p>{item.body}</p>

@@ -62,3 +62,4 @@ if (!isInnerRun && currentMajor >= 25 && existsSync(bundledNode)) {
 run(process.execPath, ["node_modules/typescript/bin/tsc", "-b"]);
 run(process.execPath, ["node_modules/vite/bin/vite.js", "build"]);
 run(process.execPath, ["scripts/copy-public.mjs"]);
+run(process.execPath, ["scripts/generate-sw.mjs", "dist"]);
