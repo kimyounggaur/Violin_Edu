@@ -14,7 +14,7 @@ import {
   VolumeX,
   XCircle
 } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useReducer, useState, type CSSProperties } from "react";
 import violinBow from "./assets/help/violin-bow.png";
 import violinMute from "./assets/help/violin-mute.png";
 import violinParts from "./assets/help/violin-parts.png";
@@ -35,7 +35,8 @@ import {
 } from "./lib/music/violinData";
 import { SOLFEGE_SEQUENCES, SONGS, type SongNote } from "./lib/music/songs";
 import { onAppUpdateReady } from "./lib/pwa";
-import { createQuizQuestion, type QuizDifficulty, type QuizQuestion } from "./lib/quiz";
+import { createQuizQuestion, isCorrectAnswer, sameSoundPositions, type QuizDifficulty } from "./lib/quiz";
+import { QUIZ_LENGTH, quizReducer, startQuiz, type QuizState } from "./lib/quizSession";
 import { DEFAULT_OPTIONS, hasSeenOnboarding, loadSettings, markOnboardingSeen, saveSettings } from "./lib/storage";
 import { useSongPlayer } from "./lib/useSongPlayer";
 
@@ -99,11 +100,9 @@ export default function App() {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [sequenceIndex, setSequenceIndex] = useState(0);
   const [sequenceId, setSequenceId] = useState(0);
-  const [quizDifficulty, setQuizDifficulty] = useState<QuizDifficulty>("easy");
-  const [quizQuestion, setQuizQuestion] = useState<QuizQuestion>(() => createQuizQuestion("easy", "sharp"));
-  const [quizCount, setQuizCount] = useState(1);
-  const [quizCorrect, setQuizCorrect] = useState(0);
-  const [quizDone, setQuizDone] = useState(false);
+  const [quiz, dispatchQuiz] = useReducer(quizReducer, undefined, () =>
+    startQuiz("easy", createQuizQuestion("easy", { accidental: options.accidental, includeChromatic: options.includeChromatic }))
+  );
   const [updateReady, setUpdateReady] = useState(false);
 
   useEffect(() => onAppUpdateReady(() => setUpdateReady(true)), []);
@@ -122,7 +121,11 @@ export default function App() {
     }
   });
   const songTarget = mode === "song" && songPlayer.index >= 0 ? noteFromSongItem(song.notes[songPlayer.index]) : null;
-  const quizTarget = mode === "quiz" && quizQuestion.kind === "nameByPos" ? quizQuestion.target : null;
+  // 퀴즈에서 지판에 강조할 자리: 깜빡이는 자리 문제, 힌트를 본 문제, 그리고 채점 뒤(정답 위치를 보여 줌)
+  const quizTarget =
+    mode === "quiz" && quiz.phase !== "done" && (quiz.question.kind === "nameByPos" || quiz.hintShown || quiz.phase === "answered")
+      ? quiz.question.target
+      : null;
   const targetKey = sequenceTarget?.key ?? songTarget?.key ?? quizTarget?.key;
 
   useEffect(() => {
@@ -130,13 +133,24 @@ export default function App() {
     document.documentElement.classList.toggle("dark", options.darkMode);
   }, [options]);
 
+  function newQuestion(difficulty: QuizDifficulty, avoidKey?: string) {
+    return createQuizQuestion(difficulty, { accidental: options.accidental, includeChromatic: options.includeChromatic, avoidKey });
+  }
+
+  // 표기(#/♭)나 반음 표시가 바뀌면 퀴즈를 새로 시작한다
   useEffect(() => {
-    setQuizQuestion(createQuizQuestion(quizDifficulty, options.accidental));
-    setQuizCount(1);
-    setQuizCorrect(0);
-    setQuizDone(false);
-    setFeedback(null);
-  }, [quizDifficulty, options.accidental]);
+    dispatchQuiz({ type: "restart", question: newQuestion(quiz.difficulty) });
+  }, [options.accidental, options.includeChromatic]);
+
+  // 채점 뒤 잠깐 결과를 보여 주고 다음 문제로(타이머는 하나만)
+  useEffect(() => {
+    if (quiz.phase !== "answered") return;
+    const timer = window.setTimeout(
+      () => dispatchQuiz({ type: "next", question: newQuestion(quiz.difficulty, quiz.question.target.key) }),
+      quiz.last?.correct ? 900 : 1800
+    );
+    return () => window.clearTimeout(timer);
+  }, [quiz.phase, quiz.number]);
 
   function patchOptions(patch: Partial<DisplayOptions>) {
     setOptions((current) => ({ ...current, ...patch }));
@@ -183,47 +197,19 @@ export default function App() {
       }
     }
 
-    if (mode === "quiz" && quizQuestion.kind !== "nameByPos") {
-      submitQuizAnswer(note.key);
+    if (mode === "quiz" && quiz.question.kind !== "nameByPos") {
+      answerQuiz({ key: note.key });
     }
   }
 
-  function submitQuizAnswer(answer: string) {
-    if (quizDone || feedback?.tone === "good") return;
-
-    const correct = answer === quizQuestion.answer;
-    if (correct) {
-      setQuizCorrect((current) => current + 1);
-      vibrate([10, 40, 10], options.haptics);
-      setFeedback({ tone: "good", text: "정확해요! 같은 음을 한 번 더 눌러 소리를 익혀볼까요?" });
-    } else {
-      vibrate(60, options.haptics);
-      setFeedback({
-        tone: "try",
-        text: `거의 맞았어요. 정답은 ${quizQuestion.target.stringName} ${quizQuestion.target.fingerLabel}번, ${formatSolfege(
-          quizQuestion.target,
-          options.accidental
-        )} ${formatNoteName(quizQuestion.target, options.accidental)}예요.`
-      });
-    }
-
-    window.setTimeout(() => {
-      if (quizCount >= 10) {
-        setQuizDone(true);
-        return;
-      }
-      setQuizCount((current) => current + 1);
-      setQuizQuestion(createQuizQuestion(quizDifficulty, options.accidental));
-      setFeedback(null);
-    }, correct ? 650 : 1100);
+  function answerQuiz(answer: { key: string } | { choice: string }) {
+    if (quiz.phase !== "asking") return;
+    vibrate(isCorrectAnswer(quiz.question, answer) ? [10, 40, 10] : 60, options.haptics);
+    dispatchQuiz({ type: "answer", answer });
   }
 
-  function resetQuiz() {
-    setQuizQuestion(createQuizQuestion(quizDifficulty, options.accidental));
-    setQuizCount(1);
-    setQuizCorrect(0);
-    setQuizDone(false);
-    setFeedback(null);
+  function restartQuiz(difficulty: QuizDifficulty = quiz.difficulty) {
+    dispatchQuiz({ type: "restart", difficulty, question: newQuestion(difficulty) });
   }
 
   // 연습곡 탭을 떠나면 재생을 멈춘다(다른 탭에서 노래가 계속 울리지 않게)
@@ -299,17 +285,14 @@ export default function App() {
           )}
           {mode === "quiz" && (
             <QuizPanel
-              question={quizQuestion}
-              count={quizCount}
-              correct={quizCorrect}
-              done={quizDone}
-              difficulty={quizDifficulty}
-              feedback={feedback}
+              quiz={quiz}
               accidental={options.accidental}
-              onDifficultyChange={setQuizDifficulty}
-              onChoice={submitQuizAnswer}
-              onListen={() => void playNote(quizQuestion.target)}
-              onReset={resetQuiz}
+              includeChromatic={options.includeChromatic}
+              onDifficultyChange={(difficulty) => restartQuiz(difficulty)}
+              onChoice={(choice) => answerQuiz({ choice })}
+              onHint={() => dispatchQuiz({ type: "hint" })}
+              onListen={() => void playNote(quiz.question.target)}
+              onReset={() => restartQuiz()}
             />
           )}
           {mode === "song" && (
@@ -471,36 +454,55 @@ function SolfegePanel({
   );
 }
 
+const QUIZ_DIFFICULTIES: Array<[QuizDifficulty, string]> = [
+  ["easy", "개방+1번"],
+  ["basic", "1~3번"],
+  ["all", "4현 전체"]
+];
+
+function positionText(note: { stringName: string; fingerLabel: string }) {
+  return `${note.stringName} ${note.fingerLabel === "0" ? "개방현" : `${note.fingerLabel}번`}`;
+}
+
+function quizFeedback(quiz: QuizState, accidental: DisplayOptions["accidental"], includeChromatic: boolean): Feedback {
+  if (quiz.phase !== "answered" || !quiz.last) return null;
+  const target = quiz.question.target;
+  if (!quiz.last.correct) {
+    return { tone: "try", text: `정답: ${positionText(target)} (${formatSolfege(target, accidental)} · ${formatNoteName(target, accidental)}). 지판에 표시했어요.` };
+  }
+  const answered = quiz.last.answeredKey;
+  const others = [target, ...sameSoundPositions(target, includeChromatic)].filter((note) => note.key !== (answered ?? target.key));
+  return { tone: "good", text: others.length ? `정확해요! 같은 음은 ${others.map(positionText).join(", ")}에서도 나요.` : "정확해요!" };
+}
+
 function QuizPanel({
-  question,
-  count,
-  correct,
-  done,
-  difficulty,
-  feedback,
+  quiz,
   accidental,
+  includeChromatic,
   onDifficultyChange,
   onChoice,
+  onHint,
   onListen,
   onReset
 }: {
-  question: QuizQuestion;
-  count: number;
-  correct: number;
-  done: boolean;
-  difficulty: QuizDifficulty;
-  feedback: Feedback;
+  quiz: QuizState;
   accidental: DisplayOptions["accidental"];
+  includeChromatic: boolean;
   onDifficultyChange: (difficulty: QuizDifficulty) => void;
-  onChoice: (answer: string) => void;
+  onChoice: (choice: string) => void;
+  onHint: () => void;
   onListen: () => void;
   onReset: () => void;
 }) {
-  if (done) {
+  const { question, phase } = quiz;
+  if (phase === "done") {
     return (
       <section className="panel-section">
         <p className="eyebrow">퀴즈 결과</p>
-        <h2>{correct}/10 정답</h2>
+        <h2>
+          {quiz.correct}/{QUIZ_LENGTH} 정답
+        </h2>
+        {quiz.hintsUsed > 0 && <p className="subtle">힌트를 본 문제 {quiz.hintsUsed}개는 점수에서 뺐어요.</p>}
         <p>좋아요! 기본 운지를 몸으로 연결하는 감각이 쌓이고 있어요.</p>
         <button type="button" className="primary-button" onClick={onReset}>
           다시 풀기
@@ -509,48 +511,58 @@ function QuizPanel({
     );
   }
 
+  const feedback = quizFeedback(quiz, accidental, includeChromatic);
   return (
-    <section className="panel-section">
-      <p className="eyebrow">퀴즈 {count}/10</p>
+    <section className="panel-section" data-quiz-target={question.target.key} data-quiz-kind={question.kind}>
+      <p className="eyebrow">
+        퀴즈 {quiz.number}/{QUIZ_LENGTH}
+      </p>
       <h2>{question.prompt}</h2>
       <div className="segmented" role="group" aria-label="퀴즈 난이도">
-        {[
-          ["easy", "개방+1번"],
-          ["basic", "1~3번"],
-          ["all", "4현 전체"]
-        ].map(([value, label]) => (
-          <button key={value} type="button" className={difficulty === value ? "active" : ""} onClick={() => onDifficultyChange(value as QuizDifficulty)}>
+        {QUIZ_DIFFICULTIES.map(([value, label]) => (
+          <button key={value} type="button" className={quiz.difficulty === value ? "active" : ""} onClick={() => onDifficultyChange(value)}>
             {label}
           </button>
         ))}
       </div>
+      {quiz.difficulty === "all" && !includeChromatic && <p className="subtle">반음 자리(L1·L2·H3)까지 풀려면 보기 옵션에서 ‘반음 포함’을 켜세요.</p>}
       <div className="score-line">
         <Gauge size={18} />
-        정답 {correct}개
+        정답 {quiz.correct}개
       </div>
-      {(question.kind === "listenAndFind" || question.kind === "nameByPos") && (
-        <button type="button" className="secondary-button" onClick={onListen}>
-          <Volume2 size={18} />
-          소리 듣기
-        </button>
+      {feedback ? (
+        <FeedbackLine feedback={feedback} />
+      ) : (
+        <>
+          <div className="button-row">
+            {(question.kind === "listenAndFind" || question.kind === "nameByPos") && (
+              <button type="button" className="secondary-button" onClick={onListen}>
+                <Volume2 size={18} />
+                소리 듣기
+              </button>
+            )}
+            <button type="button" className="secondary-button" onClick={onHint} disabled={quiz.hintShown}>
+              <HelpCircle size={18} />
+              힌트
+            </button>
+          </div>
+          {quiz.hintShown && (
+            <p className="subtle">
+              힌트: {question.kind === "nameByPos" ? `${positionText(question.target)} 자리예요.` : "지판에 정답 자리를 표시했어요. 맞혀도 점수에는 들어가지 않아요."}
+            </p>
+          )}
+        </>
       )}
       {question.choices && (
         <div className="choice-grid">
           {question.choices.map((choice) => (
-            <button key={choice} type="button" onClick={() => onChoice(choice)}>
+            <button key={choice} type="button" onClick={() => onChoice(choice)} disabled={phase !== "asking"}>
               {choice}
             </button>
           ))}
         </div>
       )}
-      {question.kind !== "nameByPos" && (
-        <p className="subtle">지판에서 정답 위치를 직접 눌러보세요. 첫 문제는 쉬운 음부터 시작합니다.</p>
-      )}
-      <p className="subtle">
-        정답 기준: {question.target.stringName} {question.target.fingerLabel}번 · {formatSolfege(question.target, accidental)}{" "}
-        {formatNoteName(question.target, accidental)}
-      </p>
-      {feedback && <FeedbackLine feedback={feedback} />}
+      <p className="subtle">음이름·소리 문제는 같은 음이 나는 다른 자리도 정답이에요. 계이름 문제는 말한 줄에서 찾아요.</p>
     </section>
   );
 }
