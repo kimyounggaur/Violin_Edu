@@ -34,6 +34,7 @@ import {
   type SelectedNote
 } from "./lib/music/violinData";
 import { SOLFEGE_SEQUENCES, SONGS, type SongNote } from "./lib/music/songs";
+import { onAppUpdateReady } from "./lib/pwa";
 import { createQuizQuestion, type QuizDifficulty, type QuizQuestion } from "./lib/quiz";
 import { DEFAULT_OPTIONS, hasSeenOnboarding, loadSettings, markOnboardingSeen, saveSettings } from "./lib/storage";
 
@@ -109,6 +110,9 @@ export default function App() {
   const [songIndex, setSongIndex] = useState(-1);
   const [songPlaying, setSongPlaying] = useState(false);
   const songAbortRef = useRef(false);
+  const [updateReady, setUpdateReady] = useState(false);
+
+  useEffect(() => onAppUpdateReady(() => setUpdateReady(true)), []);
 
   const activeSequence = SOLFEGE_SEQUENCES[sequenceId];
   const sequenceTarget = mode === "solfege" ? noteFromSongItem(activeSequence.notes[sequenceIndex]) : null;
@@ -343,6 +347,18 @@ export default function App() {
           )}
         </aside>
       </main>
+
+      {updateReady && (
+        <div className="update-toast" role="status">
+          <span>새 버전이 준비됐어요.</span>
+          <button type="button" className="primary-button" onClick={() => window.location.reload()}>
+            지금 적용
+          </button>
+          <button type="button" className="secondary-button" onClick={() => setUpdateReady(false)}>
+            나중에
+          </button>
+        </div>
+      )}
 
       <nav className="bottom-tabs" aria-label="학습 모드">
         {MODES.map(({ id, label, icon: Icon }) => (
