@@ -212,28 +212,29 @@ input:focus-visible {
 }
 
 .string-labels {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  width: min(330px, 74%);
-  margin: 0 auto;
-  padding: 0 8px;
+  position: relative;
+  height: 26px;
   color: var(--muted);
   font-weight: 800;
-  text-align: center;
 }
 
+/* 줄 이름은 지판과 같은 좌표(px)로 각 줄 바로 위에 놓는다 */
 .string-labels span {
+  position: absolute;
+  top: 0;
   display: inline-grid;
+  width: 30px;
   min-height: 24px;
   place-items: center;
-  border-bottom: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
-  font-size: 12px;
+  margin-left: -15px;
+  border-bottom: 2px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  font-size: 13px;
   letter-spacing: 0;
 }
 
 .fingerboard {
   position: relative;
-  min-height: clamp(560px, 74dvh, 820px);
+  min-height: max(var(--board-min, 640px), clamp(560px, 74dvh, 820px));
   flex: 1;
   overflow: hidden;
   isolation: isolate;
@@ -260,11 +261,11 @@ input:focus-visible {
 
 .scroll-crown {
   position: absolute;
-  top: -3.2%;
-  left: 41%;
+  top: -18px;
+  left: calc(var(--cx) - var(--pegbox-half) * 0.62);
   z-index: 1;
-  width: 18%;
-  height: 9%;
+  width: calc(var(--pegbox-half) * 1.24);
+  height: 56px;
   border-radius: 46% 46% 40% 40%;
   background:
     radial-gradient(circle at 25% 36%, #6d250b 0 12%, transparent 13%),
@@ -306,10 +307,10 @@ input:focus-visible {
 }
 
 .pegbox-body {
-  top: 2.6%;
-  left: 38.2%;
-  width: 23.6%;
-  height: 27.2%;
+  top: 16px;
+  left: calc(var(--cx) - var(--pegbox-half));
+  width: calc(var(--pegbox-half) * 2);
+  height: calc(var(--nut-top) - 8px);
   border-radius: 9% 9% 18% 18%;
   background:
     linear-gradient(90deg, rgba(39, 12, 2, 0.56), transparent 13%, transparent 87%, rgba(39, 12, 2, 0.58)),
@@ -324,11 +325,11 @@ input:focus-visible {
 }
 
 .pegbox-cavity {
-  top: 6.1%;
-  left: 43.6%;
+  top: var(--cavity-top);
+  left: calc(var(--cx) - var(--cavity-half));
   z-index: 2;
-  width: 12.8%;
-  height: 20.4%;
+  width: calc(var(--cavity-half) * 2);
+  height: var(--cavity-height);
   border-radius: 6px 6px 11px 11px;
   background:
     radial-gradient(ellipse at 50% 18%, rgba(134, 64, 21, 0.35), transparent 38%),
@@ -339,11 +340,11 @@ input:focus-visible {
 }
 
 .neck-heel {
-  top: 24.8%;
-  left: 35.1%;
+  top: calc(var(--nut-top) - 14px);
+  left: calc(var(--cx) - var(--neck-top-half) - 6px);
   z-index: 1;
-  width: 29.8%;
-  height: 12.6%;
+  width: calc(var(--neck-top-half) * 2 + 12px);
+  height: 70px;
   border-radius: 4px 4px 34% 34%;
   background:
     linear-gradient(90deg, rgba(59, 17, 4, 0.72), transparent 15%, transparent 85%, rgba(48, 12, 3, 0.72)),
@@ -356,11 +357,11 @@ input:focus-visible {
 }
 
 .fingerboard-core {
-  top: 27.2%;
-  bottom: 1.7%;
-  left: 31.2%;
+  top: var(--nut-top);
+  bottom: 10px;
+  left: calc(var(--cx) - var(--neck-bottom-half));
   z-index: 2;
-  width: 37.6%;
+  width: calc(var(--neck-bottom-half) * 2);
   border-radius: 0 0 34% 34% / 0 0 3.4% 3.4%;
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.13), transparent 8%, transparent 92%, rgba(255, 255, 255, 0.11)),
@@ -372,14 +373,14 @@ input:focus-visible {
     inset -22px 0 18px rgba(0, 0, 0, 0.52),
     inset 0 -10px 16px rgba(0, 0, 0, 0.64),
     0 12px 24px rgba(12, 11, 10, 0.34);
-  clip-path: polygon(25% 0, 75% 0, 97% 97.2%, 90% 100%, 10% 100%, 3% 97.2%);
+  clip-path: polygon(var(--neck-taper) 0, calc(100% - var(--neck-taper)) 0, 100% 98.6%, 97% 100%, 3% 100%, 0 98.6%);
 }
 
 .nut {
-  top: 26.4%;
-  left: 35.2%;
+  top: calc(var(--nut-top) - 2px);
+  left: calc(var(--cx) - var(--neck-top-half) - 4px);
   z-index: 5;
-  width: 29.6%;
+  width: calc(var(--neck-top-half) * 2 + 8px);
   height: 18px;
   border-radius: 5px 5px 8px 8px;
   background:
@@ -439,8 +440,8 @@ input:focus-visible {
 
 .tuning-peg {
   z-index: 3;
-  width: 28%;
-  height: 9%;
+  width: 96px;
+  height: 52px;
 }
 
 .tuning-peg::before {
@@ -474,19 +475,19 @@ input:focus-visible {
 }
 
 .peg-left {
-  left: 16.3%;
+  left: calc(var(--cx) - var(--pegbox-half) - 66px);
 }
 
 .peg-right {
-  right: 16.3%;
+  left: calc(var(--cx) + var(--pegbox-half) - 30px);
 }
 
 .peg-upper {
-  top: 6.5%;
+  top: calc(var(--nut-top) * 0.2);
 }
 
 .peg-lower {
-  top: 17.4%;
+  top: calc(var(--nut-top) * 0.55);
 }
 
 .peg-left::before {
@@ -511,8 +512,8 @@ input:focus-visible {
 
 .string-winding {
   z-index: 4;
-  width: 2.1%;
-  height: 7.4%;
+  width: 8px;
+  height: 44px;
   border-radius: 999px;
   background:
     repeating-linear-gradient(180deg, transparent 0 5px, rgba(255, 255, 255, 0.5) 5px 6px),
@@ -537,8 +538,8 @@ input:focus-visible {
 
 .finger-marker::before {
   position: absolute;
-  width: 31px;
-  height: 31px;
+  width: 34px;
+  height: 34px;
   border-radius: inherit;
   background:
     radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.74), transparent 22%),
@@ -555,14 +556,14 @@ input:focus-visible {
 }
 
 .finger-marker.is-chromatic::before {
-  width: 27px;
-  height: 27px;
+  width: 30px;
+  height: 30px;
   border: 2px dashed rgba(255, 255, 255, 0.72);
 }
 
 .finger-marker.is-open-string::before {
-  width: 27px;
-  height: 27px;
+  width: 32px;
+  height: 32px;
   background:
     radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.74), transparent 22%),
     linear-gradient(145deg, color-mix(in srgb, var(--finger-color) 56%, white), var(--finger-color) 58%, color-mix(in srgb, var(--finger-color) 76%, black));
@@ -570,28 +571,28 @@ input:focus-visible {
 
 .finger-marker.is-active::before,
 .finger-marker.is-target::before {
-  width: 39px;
-  height: 39px;
+  width: 42px;
+  height: 42px;
 }
 
 .finger-marker.is-open-string.is-active::before,
 .finger-marker.is-open-string.is-target::before {
-  width: 33px;
-  height: 33px;
+  width: 40px;
+  height: 40px;
 }
 
 .finger-marker span {
   position: relative;
   z-index: 1;
   white-space: pre-line;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1.02;
   text-align: center;
 }
 
 .finger-marker.is-open-string span {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .finger-legend {

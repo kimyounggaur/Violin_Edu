@@ -1,10 +1,5 @@
 {
   "_설명": "아직 고치지 않은 결함 목록. 여기 있는 테스트는 '실패해야 정상'으로 처리된다. 결함을 고친 PR이 해당 줄을 지운다. 지우지 않으면 'Expected to fail, but passed'로 검사가 실패한다.",
-  "A1-tap": ["phone-360", "phone-390", "desktop"],
-  "A1-overlap": ["*"],
-  "A1-labels": ["*"],
-  "A1-lefty": ["phone-360", "phone-390", "desktop"],
-  "B4-chromatic-tap": ["phone-360", "phone-390", "desktop"],
   "A2-restart": ["*"],
   "A2-leave-tab": ["*"],
   "B5-live-tempo": ["*"],
