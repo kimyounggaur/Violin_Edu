@@ -11,6 +11,9 @@ import type { DisplayOptions } from "../lib/music/violinData";
 
 export type SheetView = "view" | "help" | "settings";
 
+// 진동을 지원하지 않는 브라우저(예: 아이폰 Safari)에서는 햅틱 설정을 숨긴다
+const CAN_VIBRATE = typeof navigator !== "undefined" && "vibrate" in navigator;
+
 const HELP_IMAGES = [
   {
     src: violinParts,
@@ -179,7 +182,9 @@ function SettingsPanel({ options, onPatchOptions }: { options: DisplayOptions; o
         설정
       </h2>
       <ToggleRow label="소리" description="첫 탭에서 오디오를 켜고 음을 재생" checked={options.soundOn} onChange={(soundOn) => onPatchOptions({ soundOn })} />
-      <ToggleRow label="햅틱" description="지원 기기에서만 짧게 진동" checked={options.haptics} onChange={(haptics) => onPatchOptions({ haptics })} />
+      {CAN_VIBRATE && (
+        <ToggleRow label="햅틱" description="누를 때 짧게 진동" checked={options.haptics} onChange={(haptics) => onPatchOptions({ haptics })} />
+      )}
       <ToggleRow label="다크 모드" description="OLED 친화 색상으로 전환" checked={options.darkMode} onChange={(darkMode) => onPatchOptions({ darkMode })} />
       <label className="range-control">
         <span>연습곡 빠르기 {options.bpm} BPM</span>
