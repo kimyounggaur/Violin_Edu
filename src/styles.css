@@ -189,17 +189,30 @@ input:focus-visible {
 
 .mini-staff {
   width: 100%;
-  max-height: 54px;
-  margin-top: 8px;
+  height: 64px;
+  margin-top: 6px;
 }
 
-.mini-staff line {
-  stroke: var(--line);
+.mini-staff .staff-line {
+  stroke: color-mix(in srgb, var(--muted) 62%, transparent);
   stroke-width: 1.2;
 }
 
-.mini-staff text {
+.mini-staff .staff-clef {
+  fill: var(--ink);
+  font-family: "Noto Music", "Bravura", "Segoe UI Symbol", "Apple Symbols", serif;
+  font-size: 40px;
+}
+
+.mini-staff .staff-accidental {
+  fill: var(--ink);
+  font-family: "Noto Music", "Segoe UI Symbol", "Apple Symbols", serif;
+  font-size: 18px;
+}
+
+.mini-staff .staff-name {
   fill: var(--muted);
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -1031,7 +1044,7 @@ input:focus-visible {
   }
 
   .mini-staff {
-    max-height: 42px;
+    height: 56px;
     margin-top: 4px;
   }
 
