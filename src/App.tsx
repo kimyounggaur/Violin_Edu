@@ -14,7 +14,7 @@ import {
   VolumeX,
   XCircle
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import violinBow from "./assets/help/violin-bow.png";
 import violinMute from "./assets/help/violin-mute.png";
 import violinParts from "./assets/help/violin-parts.png";
@@ -37,6 +37,7 @@ import { SOLFEGE_SEQUENCES, SONGS, type SongNote } from "./lib/music/songs";
 import { onAppUpdateReady } from "./lib/pwa";
 import { createQuizQuestion, type QuizDifficulty, type QuizQuestion } from "./lib/quiz";
 import { DEFAULT_OPTIONS, hasSeenOnboarding, loadSettings, markOnboardingSeen, saveSettings } from "./lib/storage";
+import { useSongPlayer } from "./lib/useSongPlayer";
 
 type SheetView = "view" | "help" | "settings";
 type Feedback = { tone: "good" | "try"; text: string } | null;
@@ -85,10 +86,6 @@ function noteFromSongItem(item: SongNote) {
   return getNote(item[0], item[1]);
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
 export default function App() {
   const [options, setOptions] = useState<DisplayOptions>(() => {
     if (typeof window === "undefined") return DEFAULT_OPTIONS;
@@ -107,9 +104,6 @@ export default function App() {
   const [quizCount, setQuizCount] = useState(1);
   const [quizCorrect, setQuizCorrect] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
-  const [songIndex, setSongIndex] = useState(-1);
-  const [songPlaying, setSongPlaying] = useState(false);
-  const songAbortRef = useRef(false);
   const [updateReady, setUpdateReady] = useState(false);
 
   useEffect(() => onAppUpdateReady(() => setUpdateReady(true)), []);
@@ -117,7 +111,17 @@ export default function App() {
   const activeSequence = SOLFEGE_SEQUENCES[sequenceId];
   const sequenceTarget = mode === "solfege" ? noteFromSongItem(activeSequence.notes[sequenceIndex]) : null;
   const song = SONGS[0];
-  const songTarget = mode === "song" && songIndex >= 0 ? noteFromSongItem(song.notes[songIndex]) : null;
+  const songPlayer = useSongPlayer({
+    notes: song.notes,
+    beatsOf: (item) => item[3],
+    bpm: options.bpm,
+    onNote: (item) => {
+      const note = noteFromSongItem(item);
+      setSelected(note);
+      void playNote(note);
+    }
+  });
+  const songTarget = mode === "song" && songPlayer.index >= 0 ? noteFromSongItem(song.notes[songPlayer.index]) : null;
   const quizTarget = mode === "quiz" && quizQuestion.kind === "nameByPos" ? quizQuestion.target : null;
   const targetKey = sequenceTarget?.key ?? songTarget?.key ?? quizTarget?.key;
 
@@ -222,36 +226,11 @@ export default function App() {
     setFeedback(null);
   }
 
-  async function playSong() {
-    if (songPlaying) return;
-    songAbortRef.current = false;
-    setSongPlaying(true);
-
-    for (let index = 0; index < song.notes.length; index += 1) {
-      if (songAbortRef.current) break;
-      const note = noteFromSongItem(song.notes[index]);
-      setSongIndex(index);
-      setSelected(note);
-      void playNote(note);
-      const beatMs = 60000 / options.bpm;
-      await sleep(beatMs * song.notes[index][3]);
-    }
-
-    setSongPlaying(false);
-  }
-
-  function stopSong() {
-    songAbortRef.current = true;
-    setSongPlaying(false);
-  }
-
-  function stepSong() {
-    const nextIndex = songIndex < 0 ? 0 : (songIndex + 1) % song.notes.length;
-    const note = noteFromSongItem(song.notes[nextIndex]);
-    setSongIndex(nextIndex);
-    setSelected(note);
-    void playNote(note);
-  }
+  // 연습곡 탭을 떠나면 재생을 멈춘다(다른 탭에서 노래가 계속 울리지 않게)
+  const stopSong = songPlayer.stop;
+  useEffect(() => {
+    if (mode !== "song") stopSong();
+  }, [mode, stopSong]);
 
   return (
     <div className="app-shell">
@@ -335,13 +314,13 @@ export default function App() {
           )}
           {mode === "song" && (
             <SongPanel
-              songIndex={songIndex}
-              songPlaying={songPlaying}
+              songIndex={songPlayer.index}
+              songPlaying={songPlayer.playing}
               bpm={options.bpm}
               onBpmChange={(bpm) => patchOptions({ bpm })}
-              onPlay={() => void playSong()}
-              onStop={stopSong}
-              onStep={stepSong}
+              onPlay={songPlayer.play}
+              onStop={songPlayer.stop}
+              onStep={songPlayer.stepOnce}
               accidental={options.accidental}
             />
           )}
