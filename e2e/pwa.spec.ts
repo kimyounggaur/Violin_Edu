@@ -118,4 +118,17 @@ test.describe("오프라인·업데이트 (R1 새 서비스 워커)", () => {
     await page.waitForTimeout(1500);
     expect((await app.notesSince(t0)).length).toBeGreaterThanOrEqual(1);
   });
+
+  test("열어 둔 화면에 새 버전 알림이 뜨고, 적용하면 새 판이 열린다", async ({ app, page }) => {
+    host!.deploy(makeVariant("dist", "V1"));
+    await app.open(base);
+    await waitForOfflineReady(page);
+    await expect(page.getByRole("status").filter({ hasText: "새 버전" })).toHaveCount(0);
+    host!.deploy(makeVariant("dist", "V2"));
+    await updateNow(page);
+    await expect(page.getByText("새 버전이 준비됐어요.")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "지금 적용" }).click();
+    await expect(page.locator(".brand strong")).toHaveText("운지 마스터 V2");
+    await expect(page.getByText("새 버전이 준비됐어요.")).toHaveCount(0);
+  });
 });
