@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { HelpCircle, Settings, SlidersHorizontal, XCircle } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import violinBow from "../assets/help/violin-bow.png";
 import violinMute from "../assets/help/violin-mute.png";
 import violinParts from "../assets/help/violin-parts.png";
@@ -59,10 +59,35 @@ export function OptionSheet({
   onViewChange: (view: SheetView) => void;
   onPatchOptions: (patch: Partial<DisplayOptions>) => void;
 }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  // 열리면 닫기 버튼으로 초점을 옮기고 Esc로 닫는다. 닫히면 연 버튼으로 초점을 돌려준다(B6).
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
+  }, [open, onClose]);
+
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div
+          className="sheet-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) onClose();
+          }}
+        >
           <motion.section
             className="bottom-sheet"
             role="dialog"
@@ -85,7 +110,7 @@ export function OptionSheet({
                   </button>
                 ))}
               </div>
-              <button type="button" className="icon-button" onClick={onClose} aria-label="닫기">
+              <button ref={closeRef} type="button" className="icon-button" onClick={onClose} aria-label="닫기">
                 <XCircle size={20} />
               </button>
             </div>
@@ -157,7 +182,7 @@ function SettingsPanel({ options, onPatchOptions }: { options: DisplayOptions; o
       <ToggleRow label="햅틱" description="지원 기기에서만 짧게 진동" checked={options.haptics} onChange={(haptics) => onPatchOptions({ haptics })} />
       <ToggleRow label="다크 모드" description="OLED 친화 색상으로 전환" checked={options.darkMode} onChange={(darkMode) => onPatchOptions({ darkMode })} />
       <label className="range-control">
-        <span>메트로놈 {options.bpm} BPM</span>
+        <span>연습곡 빠르기 {options.bpm} BPM</span>
         <input type="range" min="50" max="120" value={options.bpm} onChange={(event) => onPatchOptions({ bpm: Number(event.target.value) })} />
       </label>
     </div>

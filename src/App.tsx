@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, CheckCircle2, ChevronUp, Music2, Settings, Sparkles, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useState } from "react";
 import { Fingerboard } from "./components/Fingerboard";
 import type { Feedback } from "./components/FeedbackLine";
 import { OptionSheet, type SheetView } from "./components/OptionSheet";
@@ -39,6 +39,7 @@ export default function App() {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [sequenceIndex, setSequenceIndex] = useState(0);
   const [sequenceId, setSequenceId] = useState(0);
+  const [sequenceDone, setSequenceDone] = useState(false);
   const [quiz, dispatchQuiz] = useReducer(quizReducer, undefined, () =>
     startQuiz("easy", createQuizQuestion("easy", { accidental: options.accidental, includeChromatic: options.includeChromatic }))
   );
@@ -49,7 +50,7 @@ export default function App() {
   useEffect(() => onAppUpdateReady(() => setUpdateReady(true)), []);
 
   const activeSequence = SOLFEGE_SEQUENCES[sequenceId];
-  const sequenceTarget = mode === "solfege" ? noteFromSongItem(activeSequence.notes[sequenceIndex]) : null;
+  const sequenceTarget = mode === "solfege" && !sequenceDone ? noteFromSongItem(activeSequence.notes[sequenceIndex]) : null;
   const song = SONGS[0];
   const songPlayer = useSongPlayer({
     notes: song.notes,
@@ -101,6 +102,8 @@ export default function App() {
     await playPitch(note.note, options.soundOn);
   }
 
+  const closeSheet = useMemo(() => () => setSheetOpen(false), []);
+
   function openSheet(view: SheetView) {
     setSheetView(view);
     setSheetOpen(true);
@@ -127,13 +130,20 @@ export default function App() {
     if (mode === "solfege" && sequenceTarget) {
       if (note.key === sequenceTarget.key) {
         vibrate([10, 40, 10], options.haptics);
-        setFeedback({ tone: "good", text: "정확해요! 다음 음으로 이어가 볼까요?" });
-        setSequenceIndex((current) => Math.min(current + 1, activeSequence.notes.length - 1));
+        const isLast = sequenceIndex >= activeSequence.notes.length - 1;
+        if (isLast) {
+          setSequenceDone(true);
+          setFeedback({ tone: "good", text: `완성! ${activeSequence.notes.length}음을 모두 짚었어요.` });
+        } else {
+          const next = noteFromSongItem(activeSequence.notes[sequenceIndex + 1]);
+          setFeedback({ tone: "good", text: `정확해요! 다음은 ${next.stringName} ${next.fingerLabel}번(${formatSolfege(next, options.accidental)})이에요.` });
+          setSequenceIndex(sequenceIndex + 1);
+        }
       } else {
         vibrate(60, options.haptics);
         setFeedback({
           tone: "try",
-          text: `좋은 시도예요. 지금은 ${sequenceTarget.stringName} ${sequenceTarget.fingerLabel}번, ${formatSolfege(sequenceTarget, options.accidental)}를 찾아보세요.`
+          text: `좋은 시도예요. 지금 누를 자리는 ${sequenceTarget.stringName} ${sequenceTarget.fingerLabel}번(${formatSolfege(sequenceTarget, options.accidental)})이에요.`
         });
       }
     }
@@ -161,6 +171,7 @@ export default function App() {
 
   const resetSequence = () => {
     setSequenceIndex(0);
+    setSequenceDone(false);
     setFeedback(null);
   };
   const changeSequence = (next: number) => {
@@ -168,9 +179,13 @@ export default function App() {
     resetSequence();
   };
   const solfegeTask = {
+    sequenceId,
+    done: sequenceDone,
     target: sequenceTarget,
     feedback,
-    accidental: options.accidental
+    accidental: options.accidental,
+    onReset: resetSequence,
+    onSequenceChange: changeSequence
   };
   const quizTask = {
     quiz,
@@ -242,11 +257,9 @@ export default function App() {
           </button>
         </div>
 
-        <aside className="mode-panel" aria-live="polite">
+        <aside id="mode-panel" className="mode-panel" role="tabpanel" aria-labelledby={`mode-tab-${mode}`}>
           {mode === "explore" && <ExplorePanel selected={selected} accidental={options.accidental} onOpenHelp={() => openSheet("help")} />}
-          {mode === "solfege" && (
-            <SolfegePanel {...solfegeTask} sequenceId={sequenceId} sequenceIndex={sequenceIndex} onSequenceChange={changeSequence} onReset={resetSequence} showTask={isWide} />
-          )}
+          {mode === "solfege" && <SolfegePanel {...solfegeTask} sequenceIndex={sequenceIndex} showTask={isWide} />}
           {mode === "quiz" && <QuizPanel {...quizTask} onDifficultyChange={(difficulty) => restartQuiz(difficulty)} showTask={isWide} />}
           {mode === "song" && <SongPanel {...songTask} bpm={options.bpm} onBpmChange={(bpm) => patchOptions({ bpm })} showTask={isWide} />}
         </aside>
@@ -264,13 +277,15 @@ export default function App() {
         </div>
       )}
 
-      <nav className="bottom-tabs" aria-label="학습 모드">
+      <nav className="bottom-tabs" role="tablist" aria-label="학습 모드">
         {MODES.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
+            id={`mode-tab-${id}`}
             type="button"
             role="tab"
             aria-selected={mode === id}
+            aria-controls="mode-panel"
             className={mode === id ? "is-selected" : ""}
             onClick={() => {
               setMode(id);
@@ -287,7 +302,7 @@ export default function App() {
         open={sheetOpen}
         view={sheetView}
         options={options}
-        onClose={() => setSheetOpen(false)}
+        onClose={closeSheet}
         onViewChange={setSheetView}
         onPatchOptions={patchOptions}
       />

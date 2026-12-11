@@ -55,7 +55,7 @@ export function SongPanel(props: SongTaskProps & { bpm: number; onBpmChange: (bp
         })}
       </div>
       <label className="range-control">
-        <span>템포 {bpm} BPM</span>
+        <span>빠르기 {bpm} BPM</span>
         <input type="range" min="50" max="120" value={bpm} onChange={(event) => onBpmChange(Number(event.target.value))} />
       </label>
       {showTask && <SongTask {...props} />}

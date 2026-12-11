@@ -5,13 +5,17 @@ import { formatNoteName, formatSolfege, type AccidentalMode, type SelectedNote }
 import { FeedbackLine, type Feedback } from "../FeedbackLine";
 
 interface SolfegeTaskProps {
+  sequenceId: number;
+  done: boolean;
   target: SelectedNote | null;
   feedback: Feedback;
   accidental: AccidentalMode;
+  onReset: () => void;
+  onSequenceChange: (index: number) => void;
 }
 
 /** 지금 누를 음과 결과 안내. 휴대폰에서는 지판 위(고정 띠), 넓은 화면에서는 패널 안에 놓인다. */
-export function SolfegeTask({ target, feedback, accidental }: SolfegeTaskProps) {
+export function SolfegeTask({ sequenceId, done, target, feedback, accidental, onReset, onSequenceChange }: SolfegeTaskProps) {
   return (
     <div className="task">
       {target && (
@@ -26,14 +30,23 @@ export function SolfegeTask({ target, feedback, accidental }: SolfegeTaskProps) 
         </div>
       )}
       {feedback && <FeedbackLine feedback={feedback} />}
+      {done && (
+        <div className="solfege-complete button-row">
+          <button type="button" className="primary-button" onClick={onReset}>
+            <RotateCcw size={18} />
+            다시 하기
+          </button>
+          <button type="button" className="secondary-button" onClick={() => onSequenceChange((sequenceId + 1) % SOLFEGE_SEQUENCES.length)}>
+            다음 순서
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-export function SolfegePanel(
-  props: SolfegeTaskProps & { sequenceId: number; sequenceIndex: number; onSequenceChange: (index: number) => void; onReset: () => void; showTask: boolean }
-) {
-  const { sequenceId, sequenceIndex, onSequenceChange, onReset, showTask } = props;
+export function SolfegePanel(props: SolfegeTaskProps & { sequenceIndex: number; showTask: boolean }) {
+  const { sequenceId, sequenceIndex, done, onSequenceChange, onReset, showTask } = props;
   const sequence = SOLFEGE_SEQUENCES[sequenceId];
   return (
     <section className="panel-section">
@@ -51,17 +64,19 @@ export function SolfegePanel(
         {sequence.notes.map((item, index) => {
           const note = noteFromSongItem(item);
           return (
-            <span key={`${note.key}-${index}`} className={sequenceIndex === index ? "current" : ""} style={{ "--chip-color": note.color } as CSSProperties}>
+            <span key={`${note.key}-${index}`} className={!done && sequenceIndex === index ? "current" : ""} style={{ "--chip-color": note.color } as CSSProperties}>
               {item[2]}
             </span>
           );
         })}
       </div>
       {showTask && <SolfegeTask {...props} />}
-      <button type="button" className="secondary-button" onClick={onReset}>
-        <RotateCcw size={18} />
-        처음부터
-      </button>
+      {!done && (
+        <button type="button" className="secondary-button" onClick={onReset}>
+          <RotateCcw size={18} />
+          처음부터
+        </button>
+      )}
     </section>
   );
 }

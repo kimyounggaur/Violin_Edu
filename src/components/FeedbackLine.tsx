@@ -8,6 +8,7 @@ export function FeedbackLine({ feedback }: { feedback: Exclude<Feedback, null> }
   return (
     <motion.div
       className={`feedback ${feedback.tone}`}
+      role="status"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0, x: feedback.tone === "try" ? [0, -6, 6, -4, 4, 0] : 0 }}
     >
