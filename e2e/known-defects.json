@@ -4,6 +4,5 @@
   "B3-complete": ["*"],
   "B6-sheet-close": ["*"],
   "B7-dark-board": ["*"],
-  "D4-tablist": ["*"],
-  "C1-task-visible": ["phone-360", "phone-390", "tablet"]
+  "D4-tablist": ["*"]
 }
