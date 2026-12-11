@@ -1,5 +1,6 @@
 import { Play } from "lucide-react";
 import { formatNoteName, formatSolfege, type AccidentalMode, type SelectedNote } from "../lib/music/violinData";
+import { MiniStaff } from "./MiniStaff";
 
 interface SelectedNoteCardProps {
   note: SelectedNote;
@@ -32,18 +33,5 @@ export function SelectedNoteCard({ note, accidental, onReplay }: SelectedNoteCar
         {note.stringName} 위에 {note.fingerLabel === "0" ? "손가락을 올리지 않고" : `${note.handName}를 가볍게 올리고`} 활은 해당 현만 지나가게 켜보세요.
       </p>
     </section>
-  );
-}
-
-function MiniStaff({ color, noteName }: { color: string; noteName: string }) {
-  return (
-    <svg className="mini-staff" viewBox="0 0 240 52" role="img" aria-label={`${noteName} 미니 오선보 위치`}>
-      {[10, 18, 26, 34, 42].map((y) => (
-        <line key={y} x1="8" x2="232" y1={y} y2={y} />
-      ))}
-      <circle cx="118" cy="26" r="8" fill={color} />
-      <line x1="127" x2="127" y1="6" y2="26" stroke={color} strokeWidth="3" />
-      <text x="150" y="31">{noteName}</text>
-    </svg>
   );
 }
