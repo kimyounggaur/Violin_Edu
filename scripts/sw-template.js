@@ -1,0 +1,105 @@
+/*
+ * Fiddle Tap 서비스 워커 (scripts/generate-sw.mjs 가 빌드 때 BUILD_ID 와 PRECACHE 를 채워 dist/sw.js 로 만든다)
+ *
+ * 원칙
+ * 1. 화면(HTML)은 "네트워크 먼저": 인터넷이 되면 항상 최신 판을 연다. 안 되면(또는 4초 넘게 걸리면) 저장본.
+ * 2. 나머지 파일(JS·CSS·그림·아이콘)은 "저장본 먼저": 이름에 내용 지문이 들어 있어 바뀌면 이름도 바뀐다.
+ * 3. 설치할 때 이 빌드의 모든 파일을 미리 받는다 → 첫 방문 직후부터 오프라인과 소리가 된다.
+ * 4. 바로 앞 빌드의 저장본은 한 세대 더 남긴다 → 업데이트 순간 열려 있던 옛 화면도 계속 동작한다.
+ */
+const BUILD_ID = self.__BUILD_ID__;
+const PRECACHE = self.__PRECACHE__;
+
+const PREFIX = "fiddle-tap-";
+const CURRENT = `${PREFIX}precache-${BUILD_ID}`;
+const META = `${PREFIX}meta`;
+const LEGACY = "fiddle-tap-v1"; // 0.1.0의 캐시 우선 서비스 워커가 쓰던 이름
+const PAGE_TIMEOUT_MS = 4000;
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CURRENT);
+      // HTTP 캐시를 거치지 않고 새로 받는다(cache: "reload")
+      await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" })));
+      await self.skipWaiting();
+    })()
+  );
+});
+
+async function readMeta() {
+  const cache = await caches.open(META);
+  const res = await cache.match("/__meta__");
+  return res ? res.json() : {};
+}
+
+async function writeMeta(meta) {
+  const cache = await caches.open(META);
+  await cache.put("/__meta__", new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
+}
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      const meta = await readMeta();
+      let previous = meta.previous ?? null;
+      if (meta.current && meta.current !== CURRENT) previous = meta.current;
+      // 0.1.0(캐시 우선)에서 처음 넘어올 때는 옛 캐시를 "바로 앞 세대"로 한 번 남긴다
+      if (!meta.current && keys.includes(LEGACY)) previous = LEGACY;
+      await writeMeta({ current: CURRENT, previous });
+      const keep = new Set([CURRENT, previous, META]);
+      await Promise.all(keys.filter((key) => key.startsWith(PREFIX) && !keep.has(key)).map((key) => caches.delete(key)));
+      await self.clients.claim();
+    })()
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "GET_BUILD_ID" && event.ports[0]) {
+    event.ports[0].postMessage(BUILD_ID);
+  }
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith(request.mode === "navigate" ? pageNetworkFirst(request) : fileCacheFirst(request));
+});
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function savedPage() {
+  return (
+    (await caches.match("/index.html", { cacheName: CURRENT })) ||
+    (await caches.match("/index.html")) ||
+    (await caches.match("/")) ||
+    Response.error()
+  );
+}
+
+async function pageNetworkFirst(request) {
+  const network = fetch(request).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response;
+  });
+  try {
+    return await Promise.race([
+      network,
+      wait(PAGE_TIMEOUT_MS).then(() => {
+        throw new Error("timeout");
+      })
+    ]);
+  } catch {
+    return savedPage();
+  }
+}
+
+async function fileCacheFirst(request) {
+  const cached = await caches.match(request);
+  return cached || fetch(request);
+}

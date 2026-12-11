@@ -13,8 +13,6 @@
   "A4-same-pitch": ["*"],
   "A5-answer-lock": ["*"],
   "B5-particle": ["*"],
-  "A6-update": ["*"],
-  "B1-offline-first-visit": ["*"],
   "B2-staff": ["*"],
   "B3-complete": ["*"],
   "B6-sheet-close": ["*"],
