@@ -5,9 +5,9 @@ import { Fingerboard } from "./components/Fingerboard";
 import type { Feedback } from "./components/FeedbackLine";
 import { OptionSheet, type SheetView } from "./components/OptionSheet";
 import { ExplorePanel } from "./components/panels/ExplorePanel";
-import { QuizPanel } from "./components/panels/QuizPanel";
-import { SolfegePanel } from "./components/panels/SolfegePanel";
-import { SongPanel } from "./components/panels/SongPanel";
+import { QuizPanel, QuizTask } from "./components/panels/QuizPanel";
+import { SolfegePanel, SolfegeTask } from "./components/panels/SolfegePanel";
+import { SongPanel, SongTask } from "./components/panels/SongPanel";
 import { SelectedNoteCard } from "./components/SelectedNoteCard";
 import { playPitch, vibrate } from "./lib/audio";
 import { noteFromSongItem, SOLFEGE_SEQUENCES, SONGS } from "./lib/music/songs";
@@ -16,6 +16,7 @@ import { onAppUpdateReady } from "./lib/pwa";
 import { createQuizQuestion, isCorrectAnswer, type QuizDifficulty } from "./lib/quiz";
 import { quizReducer, startQuiz } from "./lib/quizSession";
 import { DEFAULT_OPTIONS, hasSeenOnboarding, loadSettings, markOnboardingSeen, saveSettings } from "./lib/storage";
+import { useMediaQuery, WIDE_LAYOUT_QUERY } from "./lib/useMediaQuery";
 import { useSongPlayer } from "./lib/useSongPlayer";
 
 const MODES: Array<{ id: AppMode; label: string; icon: typeof Sparkles }> = [
@@ -42,6 +43,8 @@ export default function App() {
     startQuiz("easy", createQuizQuestion("easy", { accidental: options.accidental, includeChromatic: options.includeChromatic }))
   );
   const [updateReady, setUpdateReady] = useState(false);
+  // 넓은 화면이면 학습 안내를 오른쪽 패널에, 좁은 화면(휴대폰·세로 태블릿)이면 지판 위 고정 띠에 둔다(C1)
+  const isWide = useMediaQuery(WIDE_LAYOUT_QUERY);
 
   useEffect(() => onAppUpdateReady(() => setUpdateReady(true)), []);
 
@@ -156,6 +159,36 @@ export default function App() {
     if (mode !== "song") stopSong();
   }, [mode, stopSong]);
 
+  const resetSequence = () => {
+    setSequenceIndex(0);
+    setFeedback(null);
+  };
+  const changeSequence = (next: number) => {
+    setSequenceId(next);
+    resetSequence();
+  };
+  const solfegeTask = {
+    target: sequenceTarget,
+    feedback,
+    accidental: options.accidental
+  };
+  const quizTask = {
+    quiz,
+    accidental: options.accidental,
+    includeChromatic: options.includeChromatic,
+    onChoice: (choice: string) => answerQuiz({ choice }),
+    onHint: () => dispatchQuiz({ type: "hint" }),
+    onListen: () => void playNote(quiz.question.target),
+    onReset: () => restartQuiz()
+  };
+  const songTask = {
+    songIndex: songPlayer.index,
+    songPlaying: songPlayer.playing,
+    onPlay: songPlayer.play,
+    onStop: songPlayer.stop,
+    onStep: songPlayer.stepOnce
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar" role="banner">
@@ -183,7 +216,15 @@ export default function App() {
 
       <main className="main-layout">
         <div className="hero-column">
-          <SelectedNoteCard note={selected} accidental={options.accidental} onReplay={() => void playNote(selected)} />
+          {mode === "explore" || isWide ? (
+            <SelectedNoteCard note={selected} accidental={options.accidental} onReplay={() => void playNote(selected)} />
+          ) : (
+            <section className="task-banner" aria-label="지금 할 일" aria-live="polite">
+              {mode === "solfege" && <SolfegeTask {...solfegeTask} />}
+              {mode === "quiz" && <QuizTask {...quizTask} />}
+              {mode === "song" && <SongTask {...songTask} />}
+            </section>
+          )}
           <Fingerboard
             selectedKey={selected.key}
             targetKey={targetKey}
@@ -204,47 +245,10 @@ export default function App() {
         <aside className="mode-panel" aria-live="polite">
           {mode === "explore" && <ExplorePanel selected={selected} accidental={options.accidental} onOpenHelp={() => openSheet("help")} />}
           {mode === "solfege" && (
-            <SolfegePanel
-              sequenceId={sequenceId}
-              onSequenceChange={(next) => {
-                setSequenceId(next);
-                setSequenceIndex(0);
-                setFeedback(null);
-              }}
-              sequenceIndex={sequenceIndex}
-              target={sequenceTarget}
-              feedback={feedback}
-              onReset={() => {
-                setSequenceIndex(0);
-                setFeedback(null);
-              }}
-              accidental={options.accidental}
-            />
+            <SolfegePanel {...solfegeTask} sequenceId={sequenceId} sequenceIndex={sequenceIndex} onSequenceChange={changeSequence} onReset={resetSequence} showTask={isWide} />
           )}
-          {mode === "quiz" && (
-            <QuizPanel
-              quiz={quiz}
-              accidental={options.accidental}
-              includeChromatic={options.includeChromatic}
-              onDifficultyChange={(difficulty) => restartQuiz(difficulty)}
-              onChoice={(choice) => answerQuiz({ choice })}
-              onHint={() => dispatchQuiz({ type: "hint" })}
-              onListen={() => void playNote(quiz.question.target)}
-              onReset={() => restartQuiz()}
-            />
-          )}
-          {mode === "song" && (
-            <SongPanel
-              songIndex={songPlayer.index}
-              songPlaying={songPlayer.playing}
-              bpm={options.bpm}
-              onBpmChange={(bpm) => patchOptions({ bpm })}
-              onPlay={songPlayer.play}
-              onStop={songPlayer.stop}
-              onStep={songPlayer.stepOnce}
-              accidental={options.accidental}
-            />
-          )}
+          {mode === "quiz" && <QuizPanel {...quizTask} onDifficultyChange={(difficulty) => restartQuiz(difficulty)} showTask={isWide} />}
+          {mode === "song" && <SongPanel {...songTask} bpm={options.bpm} onBpmChange={(bpm) => patchOptions({ bpm })} showTask={isWide} />}
         </aside>
       </main>
 

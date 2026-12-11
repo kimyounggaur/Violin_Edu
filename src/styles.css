@@ -1074,3 +1074,64 @@ input:focus-visible {
 .update-toast span {
   flex: 1 1 140px;
 }
+
+/* 휴대폰·세로 태블릿: 학습 안내(지금 누를 음·문제·재생)를 지판 위에 고정(C1) */
+.task-banner {
+  position: sticky;
+  top: calc(57px + env(safe-area-inset-top));
+  z-index: 10;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(36, 30, 24, 0.12);
+}
+
+.task {
+  display: grid;
+  gap: 8px;
+}
+
+.task h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+}
+
+.task-meta .score-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.task .target-card {
+  margin: 0;
+}
+
+.task .feedback {
+  margin: 0;
+}
+
+.button-row.compact button {
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.task-banner .choice-grid {
+  margin: 0;
+}
+
+.task-banner .choice-grid button {
+  min-height: 44px;
+}
