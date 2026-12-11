@@ -2,6 +2,11 @@ import { FINGERS, STRINGS, type FingerLabel, type StringId, getNote } from "./vi
 
 export type SongNote = readonly [StringId, FingerLabel, string, number];
 
+/** 곡 데이터의 한 음([줄, 손가락, 가사, 박])을 지판 음 정보로 바꾼다 */
+export function noteFromSongItem(item: SongNote) {
+  return getNote(item[0], item[1]);
+}
+
 export interface PracticeSong {
   title: string;
   key: string;
