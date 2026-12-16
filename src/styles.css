@@ -136,11 +136,16 @@ input:focus-visible {
   min-width: 0;
 }
 
-.brand strong,
-.brand small {
+.brand strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 부제목은 자르지 않고 두 줄까지 접는다: 글꼴에 따라 "작은별을 박자대로 짚어요"가 좁은 머리줄에서 잘리지 않게 */
+.brand small {
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .top-actions {
