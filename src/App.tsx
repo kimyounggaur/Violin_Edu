@@ -3,6 +3,10 @@ import { BookOpen, CheckCircle2, ChevronUp, Music2, Settings, Sparkles, Volume2,
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Fingerboard } from "./components/Fingerboard";
 import type { Feedback } from "./components/FeedbackLine";
+import { ManualButton } from "./components/manual/ManualButton";
+import { ManualHost, warmManual } from "./components/manual/ManualHost";
+import { useManualRoute } from "./components/manual/useManualRoute";
+import type { ManualAction } from "./components/manual/content";
 import { OptionSheet, type SheetView } from "./components/OptionSheet";
 import { ExplorePanel } from "./components/panels/ExplorePanel";
 import { QuizPanel, QuizTask } from "./components/panels/QuizPanel";
@@ -35,6 +39,7 @@ export default function App() {
   const [selected, setSelected] = useState<SelectedNote>(() => getNote("A", "0"));
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetView, setSheetView] = useState<SheetView>("view");
+  const manual = useManualRoute();
   const [showOnboarding, setShowOnboarding] = useState(() => (typeof window === "undefined" ? false : !hasSeenOnboarding()));
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [sequenceIndex, setSequenceIndex] = useState(0);
@@ -107,6 +112,17 @@ export default function App() {
   function openSheet(view: SheetView) {
     setSheetView(view);
     setSheetOpen(true);
+  }
+
+  /** 매뉴얼 장 끝의 "앱에서 해 보기" 버튼: 매뉴얼을 닫고 그 모드나 창으로 간다 */
+  function handleManualAction(action: ManualAction) {
+    manual.closeManual();
+    if (action.type === "mode") {
+      setMode(action.mode);
+      setFeedback(null);
+    } else {
+      openSheet(action.view);
+    }
   }
 
   function finishOnboarding() {
@@ -215,6 +231,7 @@ export default function App() {
           </div>
         </div>
         <div className="top-actions">
+          <ManualButton onOpen={() => manual.openManual()} onWarm={warmManual} />
           <button
             type="button"
             className="icon-button"
@@ -297,6 +314,16 @@ export default function App() {
           </button>
         ))}
       </nav>
+
+      <ManualHost
+        open={manual.open}
+        chapterId={manual.chapterId}
+        figureId={manual.figureId}
+        mode={mode}
+        onClose={manual.closeManual}
+        onNavigate={manual.goTo}
+        onAction={handleManualAction}
+      />
 
       <OptionSheet
         open={sheetOpen}
