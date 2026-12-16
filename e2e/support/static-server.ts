@@ -87,6 +87,13 @@ export function makeVariant(dist: string, label: string, options: { swSource?: s
   rmSync(join(out, "assets", main));
   const renamed = `index-${label}TEST.js`;
   writeFileSync(join(out, "assets", renamed), js);
+  // 주 파일을 불러오는 다른 조각(온라인 매뉴얼 등)도 새 이름을 가리키게 한다. 안 그러면 옛 이름 파일이 없어서 열리지 않는다.
+  for (const name of readdirSync(join(out, "assets"))) {
+    if (!name.endsWith(".js") || name === renamed) continue;
+    const path = join(out, "assets", name);
+    const text = readFileSync(path, "utf8");
+    if (text.includes(`./${main}`)) writeFileSync(path, text.replaceAll(`./${main}`, `./${renamed}`));
+  }
   html = html.replace(main, renamed);
   writeFileSync(htmlPath, html);
   if (options.swSource) {

@@ -11,6 +11,7 @@ Mobile-first violin fingering practice web app built with React, Vite, TypeScrip
 - Treble-staff preview of the selected note
 - Offline-ready PWA: the service worker is generated at build time
 - Reference learning images from `01 Source`
+- Online manual ("매뉴얼" button in the header): 13 chapters with 80 explanatory illustrations, deep links such as `#manual/quiz`, readable offline
 
 ## Development
 
@@ -49,6 +50,13 @@ A PR that fixes a defect must delete its line; otherwise the run fails with "Exp
 - The previous build's cache is kept for one more release so a page that was already open keeps working.
 - If a new version is installed while the app is open, a "새 버전이 준비됐어요" bar offers to reload.
 - The first release with this worker replaces the 0.1.0 cache-first worker: returning visitors see the new version from their second visit.
+
+## Online manual
+
+The header's **매뉴얼** button opens a full-screen manual (`src/components/manual/`): 13 chapters, 80 illustrations drawn as SVG or as replicas of the app's own screens (no image files).
+It is a separate lazy chunk (`ManualDialog-*.js`), so the first screen does not load it; the service worker precaches it, so it also opens offline.
+Deep links: `/#manual`, `/#manual/<chapter>`, `/#manual/<chapter>/<figure>`.
+See [`docs/manual.md`](docs/manual.md) for how to write chapters and illustrations and which rules the tests enforce (text ≥ 11 in a 320-wide viewBox, contrast ≥ 4.5:1 in light and dark, nothing outside the figure).
 
 ## Deploy (Vercel)
 

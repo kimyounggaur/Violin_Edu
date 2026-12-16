@@ -126,6 +126,54 @@ input:focus-visible {
   color: var(--ink);
 }
 
+/* 상단 헤더: 버튼이 셋이 되어도 좁은 화면에서 넘치지 않게 부제목은 줄임표로 줄인다 */
+.topbar {
+  gap: 8px;
+}
+
+.brand,
+.brand > div {
+  min-width: 0;
+}
+
+.brand strong,
+.brand small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-actions {
+  flex: none;
+}
+
+/* 온라인 매뉴얼 버튼: 넓은 화면에서는 "책 + 매뉴얼", 좁은 화면에서는 책 아이콘만 */
+.manual-button {
+  display: inline-flex;
+  min-width: 48px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--action) 45%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--action) 12%, var(--surface));
+  color: var(--ink);
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@media (max-width: 520px) {
+  .manual-button {
+    padding: 0;
+  }
+
+  .manual-button-label {
+    display: none;
+  }
+}
+
 .main-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1166,4 +1214,66 @@ input:focus-visible {
 
 .task-banner .choice-grid button {
   min-height: 44px;
+}
+
+/* 매뉴얼을 내려받는 동안·실패했을 때 알림(매뉴얼 본체 CSS는 아직 없을 수 있어 여기에 둔다) */
+.manual-notice {
+  position: fixed;
+  right: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 12px;
+  z-index: 70;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+  max-width: 420px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 12px 30px rgba(36, 30, 24, 0.18);
+  font-size: 14px;
+  font-weight: 700;
+  animation: manual-notice-in 0.2s ease-out 0.25s both;
+}
+
+.manual-notice span {
+  flex: 1 1 160px;
+}
+
+.manual-notice.is-error {
+  border-color: #b91c1c;
+  animation-delay: 0s;
+}
+
+@keyframes manual-notice-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 아주 좁은 화면(320px대)에서도 헤더의 버튼 세 개와 앱 이름·부제목이 함께 들어가게 */
+@media (max-width: 340px) {
+  .topbar {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .top-actions {
+    gap: 4px;
+  }
+
+  .top-actions .icon-button,
+  .top-actions .manual-button {
+    min-width: 44px;
+  }
 }
