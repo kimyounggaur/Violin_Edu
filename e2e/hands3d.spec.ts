@@ -86,6 +86,8 @@ test.describe("3D 양손", () => {
   test("시점 단추와 자리 단추는 손가락으로 누를 만한 크기이고, 단추 줄이 두 줄로 접히지 않는다", async ({ app, page }) => {
     await openHands(app);
     await app.openTab("계이름"); // 단추가 가장 많은 화면(시범 보기가 더 있다)
+    // 시험하는 컴퓨터보다 글꼴이 넓은 휴대폰도 있으므로 글자 사이를 벌려서 본다
+    await page.addStyleTag({ content: ".hands-controls button { letter-spacing: 0.6px; }" });
     const boxes = await page.locator(".hands-controls button, .view-switch button").evaluateAll((all) =>
       all.map((el) => ({ name: el.textContent, height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width, top: Math.round(el.getBoundingClientRect().top) }))
     );
@@ -138,9 +140,9 @@ test.describe("3D 양손: 넓은 화면", () => {
     await page.waitForTimeout(900);
     expect(difference(start, await picture(page)), "끌었을 때 달라진 정도").toBeGreaterThan(3);
     await page.locator(".hands-views button", { hasText: "양손" }).click();
-    await page.waitForTimeout(900);
+    // 느린 기기에서는 시점이 돌아오는 데 더 걸리므로 다 돌아올 때까지 본다.
     // 느린 기기로 보고 화질을 낮췄을 수 있어서 완전히 같지는 않다
-    expect(difference(start, await picture(page)), "되돌린 뒤의 차이").toBeLessThan(1.5);
+    await expect.poll(async () => difference(start, await picture(page)), { message: "되돌린 뒤의 차이", timeout: 10_000 }).toBeLessThan(1.5);
   });
 });
 
