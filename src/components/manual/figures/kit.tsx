@@ -125,15 +125,15 @@ export function Svg({ h, children }: { h: number; children: ReactNode }) {
   );
 }
 
-/** 선 + 화살촉. tone은 선 색(테마 따라 바뀜) */
-export function Arrow({ x1, y1, x2, y2, tone = "ink", head = 7, width = 2, dashed = false }: { x1: number; y1: number; x2: number; y2: number; tone?: "ink" | "sub" | "accent" | "white" | "success" | "danger"; head?: number; width?: number; dashed?: boolean }) {
+/** 선 + 화살촉. tone은 선 색(테마 따라 바뀜), color는 고정색(사진처럼 바탕이 늘 같은 곳) */
+export function Arrow({ x1, y1, x2, y2, tone = "ink", color, head = 7, width = 2, dashed = false }: { x1: number; y1: number; x2: number; y2: number; tone?: "ink" | "sub" | "accent" | "white" | "success" | "danger"; color?: string; head?: number; width?: number; dashed?: boolean }) {
   const angle = Math.atan2(y2 - y1, x2 - x1);
   const bx = x2 - Math.cos(angle) * head;
   const by = y2 - Math.sin(angle) * head;
   const px = Math.cos(angle + Math.PI / 2) * head * 0.55;
   const py = Math.sin(angle + Math.PI / 2) * head * 0.55;
   return (
-    <g className={`mf-c-${tone}`}>
+    <g className={`mf-c-${tone}`} style={color ? { color } : undefined}>
       <line x1={x1} y1={y1} x2={bx} y2={by} stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeDasharray={dashed ? "4 3" : undefined} />
       <polygon points={`${x2},${y2} ${bx + px},${by + py} ${bx - px},${by - py}`} fill="currentColor" />
     </g>
@@ -141,9 +141,9 @@ export function Arrow({ x1, y1, x2, y2, tone = "ink", head = 7, width = 2, dashe
 }
 
 /** 가리키는 점(●)에서 글자 자리까지 이어지는 가는 선 */
-export function Leader({ from, to, tone = "sub" }: { from: [number, number]; to: [number, number]; tone?: "ink" | "sub" | "accent" }) {
+export function Leader({ from, to, tone = "sub", color }: { from: [number, number]; to: [number, number]; tone?: "ink" | "sub" | "accent"; color?: string }) {
   return (
-    <g className={`mf-c-${tone}`}>
+    <g className={`mf-c-${tone}`} style={color ? { color } : undefined}>
       <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} stroke="currentColor" strokeWidth={1.2} />
       <circle cx={from[0]} cy={from[1]} r={2.6} fill="currentColor" />
     </g>

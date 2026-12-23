@@ -1,12 +1,11 @@
 import { motion } from "framer-motion";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { computeBoardGeometry, requiredBoardHeight, TOUCH_SIZE, type BoardGeometry } from "../lib/fingerboardGeometry";
+import { markerText } from "../lib/markerText";
 import {
   FINGER_COLORS,
   STRINGS,
   type StringId,
-  formatNoteName,
-  formatSolfege,
   getAllNotes,
   type AccidentalMode,
   type SelectedNote
@@ -22,24 +21,6 @@ interface FingerboardProps {
   showFinger?: boolean;
   accidental?: AccidentalMode;
   onSelect: (note: SelectedNote) => void;
-}
-
-function markerText(
-  note: SelectedNote,
-  {
-    showFinger = true,
-    showNoteName = false,
-    showSolfege = false,
-    accidental = "sharp"
-  }: Pick<FingerboardProps, "showFinger" | "showNoteName" | "showSolfege" | "accidental">
-) {
-  const parts = [
-    showFinger ? note.fingerLabel : "",
-    showSolfege ? formatSolfege(note, accidental) : "",
-    showNoteName ? formatNoteName(note, accidental).replace(/\d/, "") : ""
-  ].filter(Boolean);
-
-  return parts.length ? parts.slice(0, 2).join("\n") : note.fingerLabel;
 }
 
 const STRING_WIDTH: Record<StringId, number> = {

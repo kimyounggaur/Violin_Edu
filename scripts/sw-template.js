@@ -1,14 +1,16 @@
 /*
- * Fiddle Tap 서비스 워커 (scripts/generate-sw.mjs 가 빌드 때 BUILD_ID 와 PRECACHE 를 채워 dist/sw.js 로 만든다)
+ * Fiddle Tap 서비스 워커 (scripts/generate-sw.mjs 가 빌드 때 BUILD_ID·PRECACHE·HANDS 를 채워 dist/sw.js 로 만든다)
  *
  * 원칙
  * 1. 화면(HTML)은 "네트워크 먼저": 인터넷이 되면 항상 최신 판을 연다. 안 되면(또는 4초 넘게 걸리면) 저장본.
  * 2. 나머지 파일(JS·CSS·그림·아이콘)은 "저장본 먼저": 이름에 내용 지문이 들어 있어 바뀌면 이름도 바뀐다.
- * 3. 설치할 때 이 빌드의 모든 파일을 미리 받는다 → 첫 방문 직후부터 오프라인과 소리가 된다.
+ * 3. 설치할 때 이 빌드의 파일을 미리 받는다 → 첫 방문 직후부터 오프라인과 소리가 된다.
+ *    3D 손 파일만 예외: 3D 손을 한 번 켠 기기에만 저장한다. 그 뒤로는 새 빌드도 설치할 때 함께 받는다.
  * 4. 바로 앞 빌드의 저장본은 한 세대 더 남긴다 → 업데이트 순간 열려 있던 옛 화면도 계속 동작한다.
  */
 const BUILD_ID = self.__BUILD_ID__;
 const PRECACHE = self.__PRECACHE__;
+const HANDS = self.__HANDS__;
 
 const PREFIX = "fiddle-tap-";
 const CURRENT = `${PREFIX}precache-${BUILD_ID}`;
@@ -22,6 +24,8 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(CURRENT);
       // HTTP 캐시를 거치지 않고 새로 받는다(cache: "reload")
       await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" })));
+      // 3D 손을 써 온 기기: 새 빌드의 3D 파일도 받아 둔다. 못 받아도 앱 업데이트는 그대로 진행한다
+      if ((await readMeta()).hands) await keepHands().catch(() => undefined);
       await self.skipWaiting();
     })()
   );
@@ -38,6 +42,17 @@ async function writeMeta(meta) {
   await cache.put("/__meta__", new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
 }
 
+/** 3D 손 파일을 이 빌드의 저장본에 넣는다. 앞 빌드에 같은 이름이 있으면(이름에 내용 지문이 있다) 받지 않고 옮긴다 */
+async function keepHands() {
+  const cache = await caches.open(CURRENT);
+  await Promise.all(
+    HANDS.map(async (url) => {
+      const saved = await caches.match(url);
+      await (saved ? cache.put(url, saved) : cache.add(url));
+    })
+  );
+}
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
@@ -47,7 +62,7 @@ self.addEventListener("activate", (event) => {
       if (meta.current && meta.current !== CURRENT) previous = meta.current;
       // 0.1.0(캐시 우선)에서 처음 넘어올 때는 옛 캐시를 "바로 앞 세대"로 한 번 남긴다
       if (!meta.current && keys.includes(LEGACY)) previous = LEGACY;
-      await writeMeta({ current: CURRENT, previous });
+      await writeMeta({ ...meta, current: CURRENT, previous });
       const keep = new Set([CURRENT, previous, META]);
       await Promise.all(keys.filter((key) => key.startsWith(PREFIX) && !keep.has(key)).map((key) => caches.delete(key)));
       await self.clients.claim();
@@ -58,6 +73,16 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "GET_BUILD_ID" && event.ports[0]) {
     event.ports[0].postMessage(BUILD_ID);
+  }
+  // 화면이 3D 손을 켰다고 알려 온다(lib/pwa.ts keepHandsOffline)
+  if (event.data && event.data.type === "KEEP_HANDS") {
+    event.waitUntil(
+      (async () => {
+        const meta = await readMeta();
+        if (!meta.hands) await writeMeta({ ...meta, hands: true });
+        await keepHands();
+      })()
+    );
   }
 });
 

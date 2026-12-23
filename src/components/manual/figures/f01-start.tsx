@@ -43,8 +43,9 @@ function ScreenMap() {
   const labelX = 184;
   const rows: Array<{ y: number; fromX: number; title: string; sub: string }> = [
     { y: 30, fromX: 132, title: "헤더", sub: "매뉴얼·소리·설정" },
-    { y: 83, fromX: 132, title: "선택한 음 카드", sub: "계이름·음이름·오선보" },
-    { y: 186, fromX: 124, title: "지판", sub: "동그라미를 눌러\n소리를 들어요" },
+    { y: 78, fromX: 132, title: "선택한 음 카드", sub: "계이름·음이름·오선보" },
+    { y: 129, fromX: 130, title: "보기 방식", sub: "지판 또는 3D 손" },
+    { y: 190, fromX: 124, title: "지판", sub: "동그라미를 눌러\n소리를 들어요" },
     { y: 262, fromX: 132, title: "보기 옵션", sub: "표시를 바꾸는 창 열기" },
     { y: 300, fromX: 132, title: "학습 모드 탭", sub: "탐색 · 계이름\n퀴즈 · 연습곡" }
   ];
@@ -71,7 +72,11 @@ function ScreenMap() {
         ))}
         <ellipse cx={92} cy={96} rx={4.4} ry={3.2} transform="rotate(-20 92 96)" fill="#16A34A" />
         {/* 지판 */}
-        <BoardBlock x={26} y={124} w={100} h={124} />
+        <rect x={20} y={122} width={112} height={14} rx={6} className="mf-fill-soft" />
+        <rect x={22} y={124} width={54} height={10} rx={4} className="mf-fill-surface mf-stk-line" />
+        <rect x={38} y={127.4} width={22} height={3.2} rx={1.6} className="mf-fill-ink" />
+        <rect x={93} y={127.4} width={22} height={3.2} rx={1.6} className="mf-fill-sub" />
+        <BoardBlock x={26} y={141} w={100} h={108} />
         {/* 보기 옵션 */}
         <rect x={20} y={254} width={112} height={16} rx={8} fill="none" className="mf-stk-strong" strokeDasharray="4 3" strokeWidth={1.4} />
         {/* 탭 */}
@@ -247,7 +252,8 @@ function WideVsPhone() {
         <T x={60} y={45} size={11} weight={800} anchor="middle" cls="ink" bg="soft">
           학습 안내
         </T>
-        <BoardBlock x={26} y={56} w={68} h={84} />
+        <rect x={20} y={53} width={80} height={6} rx={3} className="mf-fill-soft mf-stk-line" />
+        <BoardBlock x={26} y={62} w={68} h={79} />
         <rect x={20} y={146} width={80} height={9} rx={4} fill="none" className="mf-stk-strong" strokeDasharray="3 2.5" strokeWidth={1.2} />
         <rect x={20} y={160} width={80} height={14} rx={5} className="mf-fill-soft" />
       </Phone>
@@ -256,12 +262,13 @@ function WideVsPhone() {
         <rect x={128} y={42} width={110} height={14} rx={4} className="mf-fill-soft" />
         <rect x={128} y={60} width={110} height={28} rx={5} className="mf-fill-soft" />
         <BoardBlock x={138} y={92} w={90} h={56} dots={false} />
-        <rect x={246} y={42} width={60} height={106} rx={7} className="mf-fill-soft" />
-        <rect x={250} y={46} width={52} height={22} rx={4} className="mf-fill-accent" />
-        <T x={276} y={61} size={11} weight={800} anchor="middle" cls="ink" bg="soft">
+        <rect x={246} y={42} width={60} height={6} rx={3} className="mf-fill-soft mf-stk-line" />
+        <rect x={246} y={51} width={60} height={97} rx={7} className="mf-fill-soft" />
+        <rect x={250} y={54} width={52} height={20} rx={4} className="mf-fill-accent" />
+        <T x={276} y={68} size={11} weight={800} anchor="middle" cls="ink" bg="soft">
           학습 안내
         </T>
-        {[74, 84, 94].map((ly) => (
+        {[80, 89, 98].map((ly) => (
           <rect key={ly} x={250} y={ly} width={52} height={4} rx={2} className="mf-fill-sub" />
         ))}
         <rect x={246} y={134} width={60} height={14} rx={5} className="mf-fill-surface mf-stk-strong" />
@@ -325,8 +332,8 @@ export const figures: FigureDef[] = [
     id: "screen-map",
     kind: "svg",
     title: "화면 구성",
-    caption: "휴대폰 화면의 다섯 구역. 위에서부터 헤더, 선택한 음 카드, 지판, 보기 옵션, 학습 모드 탭이에요.",
-    alt: "휴대폰 화면 그림. 맨 위 헤더, 그 아래 선택한 음 카드, 가운데 검은 지판, 지판 아래 보기 옵션 줄, 맨 아래 학습 모드 탭 네 개가 있고 각각 번호 1~5로 설명되어 있습니다.",
+    caption: "휴대폰 화면의 여섯 구역. 위에서부터 헤더, 선택한 음 카드, 보기 방식, 지판, 보기 옵션, 학습 모드 탭이에요.",
+    alt: "휴대폰 화면 그림. 맨 위 헤더, 그 아래 선택한 음 카드, 지판과 3D 손을 고르는 보기 방식 버튼, 가운데 검은 지판, 지판 아래 보기 옵션 줄, 맨 아래 학습 모드 탭 네 개가 있고 각각 번호 1~6으로 설명되어 있습니다.",
     render: () => <ScreenMap />
   },
   {

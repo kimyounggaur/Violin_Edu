@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 // 브라우저 테스트 설정.
 // - 테스트는 빌드된 결과물(dist)을 띄워서 실제 사용자와 같은 코드로 확인한다.
 // - PW_CHANNEL=chrome 이면 컴퓨터에 설치된 Chrome을 쓴다(브라우저를 따로 내려받지 못하는 환경용).
+// - 3D 손(WebGL)은 그래픽 카드가 없어도 Playwright 기본 설정으로 그려진다. --use-angle=swiftshader 를
+//   따로 주면 화면 전체를 소프트웨어 그래픽으로 그려서 CI 의 모든 시험이 몇 배 느려진다.
 const channel = process.env.PW_CHANNEL || undefined;
 const phone = { ...devices["Pixel 7"], channel };
 

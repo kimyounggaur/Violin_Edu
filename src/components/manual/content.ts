@@ -35,7 +35,7 @@ export interface Chapter {
 
 /** 작은 제목 */
 export const h = (text: string): Block => ({ t: "h", text });
-/** 문단. **굵게**, [글자](chapter:장id), [글자](fig:삽화id) 를 쓸 수 있다 */
+/** 문단. **굵게**, [글자](chapter:장id), [글자](fig:삽화id), [글자](file:파일 주소) 를 쓸 수 있다 */
 export const p = (text: string): Block => ({ t: "p", text });
 export const ul = (...items: string[]): Block => ({ t: "ul", items });
 export const ol = (...items: string[]): Block => ({ t: "ol", items });

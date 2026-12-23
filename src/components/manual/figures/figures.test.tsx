@@ -176,9 +176,9 @@ function textsOf(id: string): TextInfo[] {
   });
 }
 
-describe("삽화 80장", () => {
+describe("삽화 89장", () => {
   it("모두 오류 없이 그려진다(NaN·undefined가 없다)", () => {
-    expect(rendered.size).toBe(80);
+    expect(rendered.size).toBe(89);
     for (const [id, host] of rendered) {
       const html = host.innerHTML;
       expect(html.length, id).toBeGreaterThan(80);

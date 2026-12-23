@@ -2,7 +2,7 @@ import { cta, fig, h, ol, p, teacher, tip, ul, warn, type Chapter } from "../con
 
 export const chapter: Chapter = {
   id: "basics",
-  no: 12,
+  no: 13,
   title: "바이올린 기초",
   summary: "활, 조율, 피치카토, 약음기, 시작 자세",
   blocks: [
@@ -16,6 +16,7 @@ export const chapter: Chapter = {
     h("활이 지나는 자리"),
     p("활은 현과 직각으로, 지판 끝과 브리지 사이를 지나가요. 활털이 현을 지나가며 소리를 만들어요."),
     fig("bow-path"),
+    tip("활을 긋는 팔과 활 잡은 손은 [3D 손](chapter:hands)으로 돌려 볼 수 있어요."),
     teacher("처음에는 지판 끝과 브리지의 가운데쯤에서 시작하는 것이 편하다고 알려져 있어요. 정확한 위치와 활의 무게는 선생님과 함께 확인해 주세요."),
 
     h("한 현만 지나가기"),

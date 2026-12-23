@@ -8,7 +8,7 @@ const HAIR = "#f1ecdf";
 const HAIR_EDGE = "#8a8275";
 const STICK = "#a0673a";
 
-/* 12-1 활의 구조 */
+/* 13-1 활의 구조 */
 function BowAnatomy() {
   return (
     <Svg h={226}>
@@ -50,7 +50,7 @@ function BowAnatomy() {
   );
 }
 
-/* 12-2 활이 지나는 자리 */
+/* 13-2 활이 지나는 자리 */
 function BowPath() {
   const xs = [108, 128, 148, 168];
   const names = ["G", "D", "A", "E"];
@@ -96,7 +96,7 @@ function BowPath() {
   );
 }
 
-/* 12-3 조율 순서 */
+/* 13-3 조율 순서 */
 function TuningOrder() {
   const order: StringId[] = ["A", "D", "G", "E"];
   return (
@@ -140,7 +140,7 @@ function TuningOrder() {
   );
 }
 
-/* 12-4 활로 켜기 / 피치카토 */
+/* 13-4 활로 켜기 / 피치카토 */
 function PizzicatoArco() {
   return (
     <Svg h={196}>
@@ -189,7 +189,7 @@ function Bridge({ cx, y, mute = false }: { cx: number; y: number; mute?: boolean
   );
 }
 
-/* 12-5 약음기 */
+/* 13-5 약음기 */
 function MuteEffect() {
   return (
     <Svg h={212}>
@@ -230,7 +230,7 @@ function BowLine({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: n
   );
 }
 
-/* 12-6 한 현만 지나가기 */
+/* 13-6 한 현만 지나가기 */
 function StringCrossing() {
   const names = ["G", "D", "A", "E"];
   const xs = [26, 58, 90, 122];
@@ -272,7 +272,7 @@ function StringCrossing() {
   );
 }
 
-/* 12-7 연습 순서 */
+/* 13-7 연습 순서 */
 function PracticeFlow() {
   const steps = [
     { title: "피치카토로 위치 확인", text: "활 없이 손가락으로 현을 뜯어요", chip: "탐색" },
@@ -305,7 +305,7 @@ function PracticeFlow() {
   );
 }
 
-/* 12-8 시작 자세 점검 */
+/* 13-8 시작 자세 점검 */
 function PostureChecklist() {
   const items = ["어깨와 손목에 힘을 빼고 시작해요.", "세게 누르기보다 정확한 위치가 먼저예요.", "소리는 귀로 듣고 조금씩 맞춰요.", "아프거나 힘이 들어가면 잠깐 쉬어요."];
   return (

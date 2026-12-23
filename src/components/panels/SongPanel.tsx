@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
+import { planStrokes } from "../../lib/hands3d/bowing";
 import { noteFromSongItem, SONGS } from "../../lib/music/songs";
+import { BowMark } from "../hands3d/BowMark";
 
 interface SongTaskProps {
   songIndex: number;
@@ -32,15 +34,16 @@ export function SongTask({ songIndex, songPlaying, onPlay, onStop, onStep }: Son
   );
 }
 
-export function SongPanel(props: SongTaskProps & { bpm: number; onBpmChange: (bpm: number) => void; showTask: boolean }) {
-  const { songIndex, bpm, onBpmChange, showTask } = props;
+export function SongPanel(props: SongTaskProps & { bpm: number; onBpmChange: (bpm: number) => void; showTask: boolean; /** 음마다 활 방향 표시 */ showBowing: boolean }) {
+  const { songIndex, bpm, onBpmChange, showTask, showBowing } = props;
   const song = SONGS[0];
+  const strokes = showBowing ? planStrokes(song.notes.map((item) => item[3])) : null;
   return (
     <section className="panel-section">
       <p className="eyebrow">연습곡</p>
       <h2>{song.title}</h2>
       <p>{song.key} · 박자에 맞춰 지판 위치가 차례로 강조됩니다.</p>
-      <div className="song-strip">
+      <div className={`song-strip${strokes ? " has-bowing" : ""}`}>
         {song.notes.map((item, index) => {
           const note = noteFromSongItem(item);
           return (
@@ -50,6 +53,7 @@ export function SongPanel(props: SongTaskProps & { bpm: number; onBpmChange: (bp
                 {note.stringId}
                 {note.fingerLabel}
               </small>
+              {strokes && <BowMark dir={strokes[index].dir} label={false} />}
             </span>
           );
         })}

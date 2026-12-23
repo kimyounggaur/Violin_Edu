@@ -827,6 +827,10 @@ input:focus-visible {
   font-size: 11px;
 }
 
+.song-strip .current small {
+  color: inherit;
+}
+
 .note-row .current,
 .song-strip .current {
   background: var(--chip-color);
@@ -1280,5 +1284,228 @@ input:focus-visible {
   .top-actions .icon-button,
   .top-actions .manual-button {
     min-width: 44px;
+  }
+}
+
+/* ───────────── 3D 양손 보기 ─────────────
+   무대가 화면에 놓이는 자리와 크기, 작은 지판. 무대 안쪽은 components/hands3d/hands.css 에 있다. */
+.side-column {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-soft);
+  padding: 4px;
+}
+
+.view-switch button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.view-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 1px 5px rgba(36, 30, 24, 0.18);
+}
+
+.dark .view-switch button[aria-pressed="true"] {
+  background: #3a3a44;
+}
+
+.view-notice {
+  margin: 8px 2px 0;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dark .view-notice {
+  color: #f87171;
+}
+
+.hands-stage {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.hands-viewport {
+  position: relative;
+  height: var(--stage-height, 300px);
+  overflow: hidden;
+  container-type: size;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f8f6f1, #e9e4da);
+}
+
+.dark .hands-viewport {
+  background: linear-gradient(180deg, #23262e, #14161b);
+}
+
+.hands-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #5f584c;
+  font-weight: 700;
+}
+
+.dark .hands-loading {
+  color: #b9b4aa;
+}
+
+/* 무대 높이: 무대와 함께 쓰는 것(작은 지판, 재생 단추, 문제)이 한 화면에 들어오도록 남는 높이만 준다.
+   --around-stage 는 무대를 뺀 나머지의 높이. 주소창이 접혔다 펴져도 무대가 움찔거리지 않게 svh 로 잰다.
+   좁은 화면이면 지판 자리에, 넓은 화면이면 오른쪽 단에 놓인다 */
+.has-stage {
+  --stage-height: clamp(200px, calc(100svh - var(--around-stage)), 440px);
+}
+
+.hero-column.has-stage {
+  min-height: 0;
+}
+
+.has-stage.in-explore {
+  --around-stage: 548px;
+}
+
+.has-stage.in-solfege {
+  --around-stage: 646px;
+}
+
+.has-stage.in-quiz {
+  --around-stage: 700px;
+}
+
+.has-stage.in-song {
+  --around-stage: 420px;
+}
+
+.hands-note-line {
+  margin: 0 2px;
+  color: color-mix(in srgb, var(--ink) 78%, var(--bg));
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.note-pad {
+  border-radius: 14px;
+  background: linear-gradient(90deg, #15130f, #2b2721 14%, #1b1813 50%, #2b2721 86%, #15130f);
+  padding: 4px 10px 8px;
+}
+
+.note-pad-strings,
+.note-pad-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.note-pad-strings {
+  padding: 3px 0;
+  color: #d8d0c2;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* 줄 네 개. 칸 가운데를 지난다 */
+.note-pad-board {
+  background:
+    linear-gradient(#b9b6ad, #b9b6ad) 12.5% 0 / 2.4px 100% no-repeat,
+    linear-gradient(#c9c6bd, #c9c6bd) 37.5% 0 / 2px 100% no-repeat,
+    linear-gradient(#d8d6ce, #d8d6ce) 62.5% 0 / 1.6px 100% no-repeat,
+    linear-gradient(#e8e6df, #e8e6df) 87.5% 0 / 1.2px 100% no-repeat;
+}
+
+.note-pad .finger-marker {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.note-pad .finger-marker::before {
+  border-radius: 999px;
+}
+
+.note-pad .finger-marker.is-active::before {
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.28),
+    0 0 0 2px #fff,
+    0 0 0 6px color-mix(in srgb, var(--finger-color) 60%, transparent);
+}
+
+.note-pad .finger-marker.is-target::before {
+  animation: note-pad-target 1.1s ease-in-out infinite;
+}
+
+@keyframes note-pad-target {
+  50% {
+    box-shadow:
+      0 0 0 2px #fff,
+      0 0 0 9px color-mix(in srgb, var(--finger-color) 55%, transparent);
+  }
+}
+
+.bow-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 연습곡 줄에 활 방향이 함께 보일 때 */
+.song-strip .bow-mark {
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  box-shadow: none;
+}
+
+.song-strip.has-bowing > span {
+  padding: 5px 0;
+}
+
+@media (min-width: 860px) and (orientation: landscape), (min-width: 960px) {
+  /* 오른쪽 아래에 떠 있는 모드 탭이 패널 끝을 가리지 않게 */
+  .side-column {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .has-stage {
+    --stage-height: clamp(250px, calc(100svh - var(--around-stage)), 420px);
+  }
+
+  .has-stage.in-explore {
+    --around-stage: 540px;
+  }
+
+  .has-stage.in-solfege,
+  .has-stage.in-song {
+    --around-stage: 600px;
+  }
+
+  .has-stage.in-quiz {
+    --around-stage: 620px;
   }
 }

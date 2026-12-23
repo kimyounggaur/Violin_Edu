@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 
-/** 본문 글에 쓰는 아주 작은 표기: **굵게**, [글자](chapter:장id), [글자](fig:삽화id) */
+/** 본문 글에 쓰는 아주 작은 표기: **굵게**, [글자](chapter:장id), [글자](fig:삽화id), [글자](file:앱과 함께 나가는 파일) */
 export type Token = { k: "text"; v: string } | { k: "bold"; c: Token[] } | { k: "link"; to: string; c: Token[] };
 
 export function parseInline(src: string): Token[] {
@@ -71,6 +71,13 @@ function renderTokens(tokens: Token[], nav: InlineNav, prefix: string): ReactNod
     if (token.k === "text") return token.v;
     if (token.k === "bold") return <strong key={key}>{renderTokens(token.c, nav, `${key}.`)}</strong>;
     const [kind, id] = token.to.split(":");
+    if (kind === "file") {
+      return (
+        <a key={key} className="manual-link" href={`/${id}`} target="_blank" rel="noreferrer">
+          {renderTokens(token.c, nav, `${key}.`)}
+        </a>
+      );
+    }
     return (
       <a
         key={key}

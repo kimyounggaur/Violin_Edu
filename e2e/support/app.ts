@@ -10,7 +10,7 @@ const AUDIO_HOOK = `
   if (P && P.setValueAtTime) {
     const o = P.setValueAtTime;
     P.setValueAtTime = function (v, t) {
-      try { A.params.push({ v, t: Math.round(performance.now()) }); } catch (e) {}
+      try { A.params.push({ v, t: Math.round(performance.now()), at: t }); } catch (e) {}
       return o.call(this, v, t);
     };
   }
@@ -28,7 +28,8 @@ const AUDIO_HOOK = `
 // 바이올린 1포지션에서 나올 수 있는 모든 음(G3~B5)의 주파수
 const NOTE_FREQS = Array.from({ length: 81 - 55 + 1 }, (_, i) => 440 * Math.pow(2, (55 + i - 69) / 12));
 
-export type AudioNote = { t: number; freq: number };
+/** t: 예약한 때(performance.now), at: 소리가 나도록 예약된 오디오 시각(초) */
+export type AudioNote = { t: number; freq: number; at: number };
 
 export const test = base.extend<{ app: AppDriver }>({
   app: async ({ page }, use, testInfo) => {
@@ -108,10 +109,10 @@ export class AppDriver {
 
   /** t0 이후에 예약된 음(주파수)들 */
   async notesSince(t0: number): Promise<AudioNote[]> {
-    const params: Array<{ v: number; t: number }> = await this.page.evaluate(() => (window as any).__audio.params);
+    const params: Array<{ v: number; t: number; at: number }> = await this.page.evaluate(() => (window as any).__audio.params);
     return params
       .filter((p) => p.t >= t0 && NOTE_FREQS.some((f) => Math.abs(f - p.v) < 0.01))
-      .map((p) => ({ t: p.t, freq: p.v }));
+      .map((p) => ({ t: p.t, freq: p.v, at: p.at }));
   }
 
   async openTab(name: "탐색" | "계이름" | "퀴즈" | "연습곡") {

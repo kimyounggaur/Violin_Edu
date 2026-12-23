@@ -6,7 +6,7 @@ import { ART, Arrow, Badge, DARK_INK, Marker, MiniBoard, Svg, T } from "./kit";
 import { Pin, Ui } from "./ui";
 import type { FigureDef } from "./types";
 
-/* 10-1 시트를 여는 길 */
+/* 11-1 시트를 여는 길 */
 function OpenOptions() {
   return (
     <Svg h={240}>
@@ -90,7 +90,7 @@ function Toggle({ label, description, checked }: { label: string; description: s
   );
 }
 
-/* 10-2 보기 탭(앱 화면) */
+/* 11-2 보기 탭(앱 화면) */
 function ViewTabUi() {
   return (
     <Ui>
@@ -128,7 +128,7 @@ function ViewTabUi() {
   );
 }
 
-/* 10-3 마커 글자 조합 */
+/* 11-3 마커 글자 조합 */
 function LabelCombos() {
   const rows: Array<{ remark: string; on: [boolean, boolean, boolean]; label: string; sub?: string }> = [
     { remark: "처음 상태", on: [true, true, true], label: "2", sub: "도#" },
@@ -194,7 +194,7 @@ function FullStrip({ str, y, x0, scale, chromatic }: { str: StringId; y: number;
   );
 }
 
-/* 10-4 반음 포함 끔/켬 */
+/* 11-4 반음 포함 끔/켬 */
 function ChromaticOnOff() {
   return (
     <Svg h={206}>
@@ -213,7 +213,7 @@ function ChromaticOnOff() {
   );
 }
 
-/* 10-5 왼손잡이 보기 */
+/* 11-5 왼손잡이 보기 */
 function LeftHanded() {
   const marks = (["G", "D", "A", "E"] as StringId[]).map((s) => ({ s, f: "1" as FingerLabel, label: "1" }));
   return (
@@ -236,7 +236,7 @@ function LeftHanded() {
   );
 }
 
-/* 10-6 # 기준 / ♭ 기준 */
+/* 11-6 # 기준 / ♭ 기준 */
 function AccidentalMode() {
   const diff = getAllNotes({ includeChromatic: false }).filter((n) => formatNoteName(n, "sharp") !== formatNoteName(n, "flat"));
   return (
@@ -275,7 +275,7 @@ function AccidentalMode() {
   );
 }
 
-/* 10-7 설정 탭(앱 화면) */
+/* 11-7 설정 탭(앱 화면) */
 function SettingsTabUi() {
   return (
     <Ui>
@@ -307,7 +307,7 @@ function SettingsTabUi() {
   );
 }
 
-/* 10-8 밝은 화면 / 다크 모드 */
+/* 11-8 밝은 화면 / 다크 모드 */
 function DarkMode() {
   const themes = [
     { x: 8, name: "기본(밝은 화면)", bg: "#f9f9f7", surface: "#ffffff", ink: "#2d2d2d", line: "#e7e2da", board: "#241e18" },
@@ -346,7 +346,7 @@ function DarkMode() {
   );
 }
 
-/* 10-9 시트 닫는 방법 */
+/* 11-9 시트 닫는 방법 */
 function CloseSheet() {
   const tabs = [
     { label: "보기", x: 16, w: 30 },
