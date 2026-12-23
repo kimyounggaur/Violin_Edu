@@ -158,9 +158,9 @@ describe("ManualDialog", () => {
     expect(screen.queryByRole("navigation", { name: "매뉴얼 차례" })).toBeNull();
   });
 
-  it("그림 찾아보기: 그림 80개가 번호와 함께 나열되고, 고르면 그 그림으로 이동한다", () => {
+  it("그림 찾아보기: 그림 89개가 번호와 함께 나열되고, 고르면 그 그림으로 이동한다", () => {
     const { props } = setup();
-    fireEvent.click(screen.getByRole("button", { name: /그림 찾아보기, 그림 80개/ }));
+    fireEvent.click(screen.getByRole("button", { name: /그림 찾아보기, 그림 89개/ }));
     const toc = screen.getByRole("navigation", { name: "매뉴얼 차례" });
     expect(within(toc).getByRole("tab", { name: /그림 찾아보기/ })).toHaveAttribute("aria-selected", "true");
     const links = within(toc).getAllByRole("link");
@@ -202,7 +202,7 @@ describe("ManualDialog", () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it("13개 장이 모두 그려지고, 장마다 정해진 수의 그림이 번호와 함께 들어 있다", () => {
+  it("14개 장이 모두 그려지고, 장마다 정해진 수의 그림이 번호와 함께 들어 있다", () => {
     let total = 0;
     for (const chapter of CHAPTERS) {
       cleanup();

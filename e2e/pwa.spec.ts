@@ -1,8 +1,15 @@
+import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, knownDefect, test } from "./support/app";
 import { FakeHost, makeVariant } from "./support/static-server";
 
 // 서비스 워커(오프라인·업데이트) 확인. 빌드 결과물(dist)을 가짜 배포 서버에 올려서 본다.
+//
+// 새 서비스 워커는 평소 0.2초 안에 자리 잡는데, 전체 시험을 돌릴 때 10초가 지나도 바뀌지 않은 적이 한 번 있다.
+// 따로 100번 넘게 반복해도 다시 나오지 않아 까닭을 모른다. 그래서 이 파일만 한 번 더 시도하고(보고서에는 flaky 로 남는다),
+// 실패하면 그때의 상태를 결과에 붙여 둔다.
+test.describe.configure({ retries: 1 });
+
 let host: FakeHost | undefined;
 let base: string;
 
@@ -12,7 +19,19 @@ test.beforeEach(async ({}, testInfo) => {
   base = await host.start();
 });
 
-test.afterEach(async () => {
+test.afterEach(async ({ page }, testInfo) => {
+  if (host && testInfo.status !== testInfo.expectedStatus) {
+    const worker = await page
+      .evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const state = (worker?: ServiceWorker | null) => worker?.state ?? null;
+        return { installing: state(registration?.installing), waiting: state(registration?.waiting), active: state(registration?.active), caches: await caches.keys() };
+      })
+      .catch(String);
+    const path = testInfo.outputPath("service-worker.json");
+    writeFileSync(path, JSON.stringify({ worker, requests: host.requests }, null, 1));
+    await testInfo.attach("서비스 워커 상태와 서버가 받은 요청", { path, contentType: "application/json" });
+  }
   await host?.stop();
   host = undefined;
 });
@@ -130,5 +149,88 @@ test.describe("오프라인·업데이트 (R1 새 서비스 워커)", () => {
     await page.getByRole("button", { name: "지금 적용" }).click();
     await expect(page.locator(".brand strong")).toHaveText("운지 마스터 V2");
     await expect(page.getByText("새 버전이 준비됐어요.")).toHaveCount(0);
+  });
+});
+
+/** 저장본 이름 → 그 안의 3D 손 파일들 */
+async function savedHands(page: Page) {
+  return page.evaluate(async () => {
+    const found: Record<string, string[]> = {};
+    for (const name of await caches.keys()) {
+      const urls = (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname);
+      const hands = urls.filter((path) => /\/(HandsStage|hands3d)-/.test(path)).sort();
+      if (hands.length) found[name] = hands;
+    }
+    return found;
+  });
+}
+
+const handsButton = (page: Page) => page.getByRole("button", { name: "3D 손" });
+const readyStage = (page: Page) => page.locator('.hands-stage[data-state="ready"]');
+
+test.describe("3D 손의 오프라인·업데이트", () => {
+  test("처음에는 3D 파일을 받지 않고, 한 번 켜면 인터넷이 없어도 열린다", async ({ app, page, context }) => {
+    host!.deploy("dist");
+    await app.open(base);
+    await waitForOfflineReady(page);
+    expect(await savedHands(page)).toEqual({});
+
+    await handsButton(page).click();
+    await expect(readyStage(page)).toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => Object.values(await savedHands(page)).flat().length).toBe(2);
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator(".brand strong")).toHaveText("운지 마스터");
+    await handsButton(page).click();
+    await expect(readyStage(page)).toBeVisible({ timeout: 20_000 });
+    await context.setOffline(false);
+  });
+
+  test("켠 적이 없으면 인터넷이 없을 때 까닭을 알리고 지판에 남는다", async ({ app, page, context }) => {
+    host!.deploy("dist");
+    await app.open(base);
+    await waitForOfflineReady(page);
+    await context.setOffline(true);
+    await page.reload();
+    await handsButton(page).click();
+    await expect(page.locator(".view-notice")).toContainText("인터넷 연결을 확인하고", { timeout: 20_000 });
+    await expect(page.locator(".fingerboard")).toBeVisible();
+    await context.setOffline(false);
+    await handsButton(page).click();
+    await expect(readyStage(page)).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("3D 손을 쓰던 기기는 새 판을 받을 때 3D 파일도 함께 받아 둔다", async ({ app, page, context }) => {
+    host!.deploy(makeVariant("dist", "V1"));
+    await app.open(base);
+    await waitForOfflineReady(page);
+    await handsButton(page).click();
+    await expect(readyStage(page)).toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => Object.values(await savedHands(page)).flat()).toContain("/assets/HandsStage-V1TEST.js");
+
+    host!.deploy(makeVariant("dist", "V2"));
+    await updateNow(page);
+    await expect(page.getByText("새 버전이 준비됐어요.")).toBeVisible({ timeout: 15_000 });
+    expect(Object.values(await savedHands(page)).flat()).toContain("/assets/HandsStage-V2TEST.js");
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator(".brand strong")).toHaveText("운지 마스터 V2");
+    await handsButton(page).click();
+    await expect(readyStage(page)).toBeVisible({ timeout: 20_000 });
+    await context.setOffline(false);
+  });
+
+  test("열어 둔 사이 새 판이 배포되어 3D 파일이 없어졌으면, 새 판을 열라고 알린다", async ({ app, page }) => {
+    host!.deploy(makeVariant("dist", "V1"));
+    await app.open(base);
+    await waitForOfflineReady(page);
+    host!.deploy(makeVariant("dist", "V2"));
+    await handsButton(page).click();
+    await expect(page.locator(".view-notice")).toContainText("새 버전이 나와서", { timeout: 20_000 });
+    await page.getByRole("button", { name: "지금 적용" }).click();
+    await expect(page.locator(".brand strong")).toHaveText("운지 마스터 V2");
+    await handsButton(page).click();
+    await expect(readyStage(page)).toBeVisible({ timeout: 20_000 });
   });
 });

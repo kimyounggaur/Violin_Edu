@@ -74,4 +74,57 @@ describe("useSongPlayer", () => {
     act(() => vi.advanceTimersByTime(BEAT_90 * 3));
     expect(played.map(([, i]) => i)).toEqual([0, 1]);
   });
+
+  it("waits for the lead-in before the first note, and stop during the lead-in cancels it", () => {
+    const played: number[] = [];
+    const leadIns: number[] = [];
+    const hook = renderHook(
+      ({ leadInMs }) => useSongPlayer({ notes: NOTES, beatsOf: () => 1, bpm: 90, onNote: (_, i) => played.push(i), leadInMs, onLeadIn: (ms) => leadIns.push(ms) }),
+      { initialProps: { leadInMs: 450 } }
+    );
+    act(() => hook.result.current.play());
+    expect(hook.result.current.playing).toBe(true);
+    expect(leadIns).toEqual([450]);
+    act(() => vi.advanceTimersByTime(440));
+    expect(played).toEqual([]);
+    act(() => vi.advanceTimersByTime(20));
+    expect(played).toEqual([0]);
+
+    act(() => hook.result.current.play());
+    expect(hook.result.current.index).toBe(-1); // 다시 시작하면 준비하는 동안 앞 자리를 켜 두지 않는다
+    act(() => hook.result.current.stop());
+    act(() => vi.advanceTimersByTime(BEAT_90 * 3));
+    expect(played).toEqual([0]);
+
+    hook.rerender({ leadInMs: 0 });
+    act(() => hook.result.current.play());
+    expect(played).toEqual([0, 0]); // 준비 시간이 없으면 예전처럼 바로 시작한다
+    expect(leadIns).toHaveLength(2);
+  });
+
+  it("keeps the beat when timers fire late, and does not rush after a long pause", () => {
+    let clock = 1000;
+    let fire = () => undefined as void;
+    const delays: number[] = [];
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.spyOn(window, "setTimeout").mockImplementation(((run: () => void, ms: number) => {
+      delays.push(ms);
+      fire = run;
+      return delays.length;
+    }) as never);
+    const dues: number[] = [];
+    const hook = renderHook(() => useSongPlayer({ notes: NOTES, beatsOf: () => 1, bpm: 60, onNote: (_, __, due) => dues.push(due) }));
+    act(() => hook.result.current.play());
+    clock = 2060; // 화면을 그리느라 60ms 늦게 불렸다
+    act(() => fire());
+    clock = 3045;
+    act(() => fire());
+    expect(dues).toEqual([1000, 2000, 3000]); // 늦은 때가 아니라 원래 낼 때에서 센다
+    expect(delays).toEqual([1000, 940, 955]);
+    clock = 9000; // 다른 창에 다녀왔다
+    act(() => fire());
+    expect(dues[3]).toBe(9000);
+    expect(delays[3]).toBe(1000);
+    vi.restoreAllMocks();
+  });
 });

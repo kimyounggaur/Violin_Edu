@@ -23,6 +23,8 @@ const TYPES: Record<string, string> = {
 export class FakeHost {
   private server: Server;
   readonly root = mkdtempSync(join(tmpdir(), "violin-host-"));
+  /** 받은 요청(시험이 실패했을 때 까닭을 찾으려고 남긴다) */
+  readonly requests: string[] = [];
   port = 0;
 
   constructor() {
@@ -32,16 +34,22 @@ export class FakeHost {
       if (path.endsWith("/")) path += "index.html";
       const file = join(this.root, path);
       if (!file.startsWith(this.root) || !existsSync(file) || statSync(file).isDirectory()) {
+        this.note(404, url.pathname);
         res.writeHead(404, { "Cache-Control": "no-store" });
         res.end("not found");
         return;
       }
+      this.note(200, url.pathname);
       res.writeHead(200, {
         "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
         "Cache-Control": "public, max-age=0, must-revalidate"
       });
       res.end(readFileSync(file));
     });
+  }
+
+  private note(status: number, path: string) {
+    this.requests.push(`${new Date().toISOString().slice(14, 23)} ${status} ${path}`);
   }
 
   async start() {
@@ -57,7 +65,10 @@ export class FakeHost {
   }
 
   async stop() {
-    await new Promise<void>((resolve) => this.server.close(() => resolve()));
+    const closed = new Promise<void>((resolve) => this.server.close(() => resolve()));
+    // 크롬이 미리 열어만 두고 요청을 보내지 않은 연결이 있으면 close() 가 끝나지 않는다 → 연결도 끊는다
+    this.server.closeAllConnections();
+    await closed;
     rmSync(this.root, { recursive: true, force: true });
   }
 }
@@ -86,14 +97,19 @@ export function makeVariant(dist: string, label: string, options: { swSource?: s
   }
   rmSync(join(out, "assets", main));
   const renamed = `index-${label}TEST.js`;
-  writeFileSync(join(out, "assets", renamed), js);
-  // 주 파일을 불러오는 다른 조각(온라인 매뉴얼 등)도 새 이름을 가리키게 한다. 안 그러면 옛 이름 파일이 없어서 열리지 않는다.
+  // 주 파일을 불러오는 다른 조각(온라인 매뉴얼, 3D 손)도 새 이름을 가리키게 한다. 안 그러면 옛 이름 파일이 없어서 열리지 않는다.
+  // 진짜 빌드에서는 내용이 바뀐 그 조각들의 이름도 함께 바뀐다.
   for (const name of readdirSync(join(out, "assets"))) {
     if (!name.endsWith(".js") || name === renamed) continue;
     const path = join(out, "assets", name);
     const text = readFileSync(path, "utf8");
-    if (text.includes(`./${main}`)) writeFileSync(path, text.replaceAll(`./${main}`, `./${renamed}`));
+    if (!text.includes(`./${main}`)) continue;
+    const chunk = `${name.split("-")[0]}-${label}TEST.js`;
+    rmSync(path);
+    writeFileSync(join(out, "assets", chunk), text.replaceAll(`./${main}`, `./${renamed}`));
+    js = js.replaceAll(name, chunk);
   }
+  writeFileSync(join(out, "assets", renamed), js);
   html = html.replace(main, renamed);
   writeFileSync(htmlPath, html);
   if (options.swSource) {

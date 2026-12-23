@@ -2,7 +2,7 @@ import { cta, fig, h, ol, p, tip, ul, type Chapter } from "../content";
 
 export const chapter: Chapter = {
   id: "options",
-  no: 10,
+  no: 11,
   title: "보기 옵션과 설정",
   summary: "마커 글자, 반음, 왼손잡이 보기, 다크 모드",
   blocks: [
@@ -37,7 +37,7 @@ export const chapter: Chapter = {
     tip("2번과 3번 사이는 반음이라 손가락이 서로 가까워져요. 기본 운지에 익숙해진 뒤에 켜면 부담이 적어요."),
 
     h("왼손잡이 보기"),
-    p("줄의 순서만 좌우로 뒤집혀요. 손가락 자리와 소리는 그대로예요."),
+    p("줄의 순서만 좌우로 뒤집혀요. 손가락 자리와 소리는 그대로예요. [3D 손](chapter:hands)에서는 악기와 두 손도 함께 뒤집혀요."),
     fig("left-handed"),
 
     h("# 기준과 ♭ 기준"),

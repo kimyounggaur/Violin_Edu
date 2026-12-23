@@ -24,3 +24,9 @@ Thumbs.db
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# 3D 손 자료를 만드는 도구: 받아 쓰는 원본 모델과 잘라 낸 팔은 담지 않는다(tools/hands3d/README.md)
+/tools/hands3d/assets
+/tools/hands3d/mhr_arm
+/tools/hands3d/mhr_arm_r
+__pycache__/

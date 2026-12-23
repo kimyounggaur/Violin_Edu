@@ -5,6 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 // - PW_CHANNEL=chrome 이면 컴퓨터에 설치된 Chrome을 쓴다(브라우저를 따로 내려받지 못하는 환경용).
 const channel = process.env.PW_CHANNEL || undefined;
 const phone = { ...devices["Pixel 7"], channel };
+// 그래픽 카드가 없는 시험용 컴퓨터(CI)에서도 3D 손을 그리도록 WebGL 을 소프트웨어로 돌린다
+const launchOptions = { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] };
 
 export default defineConfig({
   testDir: "e2e",
@@ -17,6 +19,7 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4173",
     locale: "ko-KR",
+    launchOptions,
     trace: "retain-on-failure"
   },
   projects: [

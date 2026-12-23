@@ -759,6 +759,7 @@ html.manual-open body {
 .manual-list {
   margin: 10px 0;
   padding-left: 1.3em;
+  list-style: disc;
 }
 
 .manual-list.is-numbered {

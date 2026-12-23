@@ -36,6 +36,24 @@ function askBuildId(worker: ServiceWorker) {
   });
 }
 
+/**
+ * 3D 손을 한 번 켠 기기에서는 인터넷이 없어도 3D가 열리도록, 서비스 워커에 3D 파일을 저장해 달라고 한다.
+ * (켜지 않은 사람에게는 받지 않는다. 앱 첫 설치에 550KB 를 더하지 않으려고)
+ */
+export function keepHandsOffline() {
+  if (!("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.ready.then((registration) => registration.active?.postMessage({ type: "KEEP_HANDS" }));
+}
+
+/** 새 판이 나왔는지 지금 확인한다. 3D 파일을 못 받았다면 새로 배포되어 이 화면의 파일이 서버에서 없어졌을 수 있다 */
+export function checkForUpdate() {
+  if (!("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker
+    .getRegistration()
+    .then((registration) => registration?.update())
+    .catch(() => undefined);
+}
+
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 export function registerServiceWorker() {

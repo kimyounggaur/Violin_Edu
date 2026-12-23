@@ -3,6 +3,12 @@ import { BookOpen, CheckCircle2, ChevronUp, Music2, Settings, Sparkles, Volume2,
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Fingerboard } from "./components/Fingerboard";
 import type { Feedback } from "./components/FeedbackLine";
+import { HandsCaption } from "./components/hands3d/HandsCaption";
+import { HandsHost } from "./components/hands3d/HandsHost";
+import { NotePad } from "./components/hands3d/NotePad";
+import { useHands, type BowRequest } from "./components/hands3d/useHands";
+import { useScorePlayer } from "./components/hands3d/useScorePlayer";
+import { ViewSwitch } from "./components/hands3d/ViewSwitch";
 import { ManualButton } from "./components/manual/ManualButton";
 import { ManualHost, warmManual } from "./components/manual/ManualHost";
 import { useManualRoute } from "./components/manual/useManualRoute";
@@ -13,15 +19,15 @@ import { QuizPanel, QuizTask } from "./components/panels/QuizPanel";
 import { SolfegePanel, SolfegeTask } from "./components/panels/SolfegePanel";
 import { SongPanel, SongTask } from "./components/panels/SongPanel";
 import { SelectedNoteCard } from "./components/SelectedNoteCard";
-import { playPitch, vibrate } from "./lib/audio";
+import { playBowed, playPitch, vibrate } from "./lib/audio";
+import { BOW } from "./lib/hands3d/bowing";
 import { noteFromSongItem, SOLFEGE_SEQUENCES, SONGS } from "./lib/music/songs";
-import { formatSolfege, getNote, type AppMode, type DisplayOptions, type SelectedNote } from "./lib/music/violinData";
+import { formatSolfege, getNote, getNoteByKey, type AppMode, type DisplayOptions, type SelectedNote } from "./lib/music/violinData";
 import { onAppUpdateReady } from "./lib/pwa";
 import { createQuizQuestion, isCorrectAnswer, type QuizDifficulty } from "./lib/quiz";
 import { quizReducer, startQuiz } from "./lib/quizSession";
 import { DEFAULT_OPTIONS, hasSeenOnboarding, loadSettings, markOnboardingSeen, saveSettings } from "./lib/storage";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "./lib/useMediaQuery";
-import { useSongPlayer } from "./lib/useSongPlayer";
 
 const MODES: Array<{ id: AppMode; label: string; icon: typeof Sparkles }> = [
   { id: "explore", label: "탐색", icon: Sparkles },
@@ -51,29 +57,32 @@ export default function App() {
   const [updateReady, setUpdateReady] = useState(false);
   // 넓은 화면이면 학습 안내를 오른쪽 패널에, 좁은 화면(휴대폰·세로 태블릿)이면 지판 위 고정 띠에 둔다(C1)
   const isWide = useMediaQuery(WIDE_LAYOUT_QUERY);
+  const hands = useHands(options.soundOn);
+  /** 퀴즈를 채점한 뒤 3D 손이 짚어 보여 주는 정답 자리 */
+  const [revealKey, setRevealKey] = useState<string | null>(null);
 
   useEffect(() => onAppUpdateReady(() => setUpdateReady(true)), []);
 
   const activeSequence = SOLFEGE_SEQUENCES[sequenceId];
   const sequenceTarget = mode === "solfege" && !sequenceDone ? noteFromSongItem(activeSequence.notes[sequenceIndex]) : null;
   const song = SONGS[0];
-  const songPlayer = useSongPlayer({
-    notes: song.notes,
-    beatsOf: (item) => item[3],
-    bpm: options.bpm,
-    onNote: (item) => {
-      const note = noteFromSongItem(item);
-      setSelected(note);
-      void playNote(note);
-    }
-  });
+  // 3D 손의 "천천히"는 저장된 빠르기를 바꾸지 않고 그때만 절반으로 켠다
+  const playBpm = hands.open && hands.slow ? options.bpm / 2 : options.bpm;
+  const playScoreNote = (note: SelectedNote, bow: BowRequest) => {
+    setSelected(note);
+    void playNote(note, bow);
+  };
+  const songPlayer = useScorePlayer(song.notes, playBpm, hands, playScoreNote);
+  const demoPlayer = useScorePlayer(activeSequence.notes, playBpm, hands, playScoreNote);
   const songTarget = mode === "song" && songPlayer.index >= 0 ? noteFromSongItem(song.notes[songPlayer.index]) : null;
+  /** 계이름 순서의 양손 시범이 지금 켜고 있는 음 */
+  const demoTarget = mode === "solfege" && demoPlayer.playing && demoPlayer.index >= 0 ? noteFromSongItem(activeSequence.notes[demoPlayer.index]) : null;
   // 퀴즈에서 지판에 강조할 자리: 깜빡이는 자리 문제, 힌트를 본 문제, 그리고 채점 뒤(정답 위치를 보여 줌)
   const quizTarget =
     mode === "quiz" && quiz.phase !== "done" && (quiz.question.kind === "nameByPos" || quiz.hintShown || quiz.phase === "answered")
       ? quiz.question.target
       : null;
-  const targetKey = sequenceTarget?.key ?? songTarget?.key ?? quizTarget?.key;
+  const targetKey = demoTarget?.key ?? sequenceTarget?.key ?? songTarget?.key ?? quizTarget?.key;
 
   useEffect(() => {
     saveSettings(options);
@@ -103,8 +112,16 @@ export default function App() {
     setOptions((current) => ({ ...current, ...patch }));
   }
 
-  async function playNote(note: SelectedNote) {
-    await playPitch(note.note, options.soundOn);
+  /** 음 하나를 낸다. 3D 손이 켜져 있으면 두 손이 활로 켜고(길게 이어지는 소리), 아니면 짧은 확인음을 낸다 */
+  async function playNote(note: SelectedNote, bow?: BowRequest) {
+    if (hands.open) await hands.bowNote(note, bow);
+    else await playPitch(note.note, options.soundOn);
+  }
+
+  /** 손은 그대로 두고 소리만 낸다(퀴즈의 소리 듣기: 손이 움직이면 답이 보인다) */
+  async function playSoundOnly(note: SelectedNote) {
+    if (hands.open) await playBowed(note.note, 0.95, options.soundOn);
+    else await playPitch(note.note, options.soundOn);
   }
 
   const closeSheet = useMemo(() => () => setSheetOpen(false), []);
@@ -138,6 +155,7 @@ export default function App() {
   }
 
   function handleSelect(note: SelectedNote) {
+    demoPlayer.stop();
     setSelected(note);
     setFeedback(null);
     vibrate(10, options.haptics);
@@ -181,11 +199,60 @@ export default function App() {
 
   // 연습곡 탭을 떠나면 재생을 멈춘다(다른 탭에서 노래가 계속 울리지 않게)
   const stopSong = songPlayer.stop;
+  const stopDemo = demoPlayer.stop;
   useEffect(() => {
     if (mode !== "song") stopSong();
-  }, [mode, stopSong]);
+    if (mode !== "solfege") stopDemo();
+  }, [mode, stopSong, stopDemo]);
+
+  // 3D 손: 문제를 푸는 동안에는 어느 자리도 짚지 않고, 채점한 뒤에 정답 자리를 짚어 보여 준다
+  const quizAsking = mode === "quiz" && quiz.phase === "asking";
+  const quizResting = mode === "quiz" && quiz.phase !== "answered";
+  const syncHands = () => {
+    if (quizResting) hands.handle.current?.neutral();
+    else hands.handle.current?.prepare(selected.key, BOW.start, 420);
+  };
+  useEffect(() => {
+    setRevealKey(null);
+    hands.quiet();
+    syncHands();
+  }, [mode]);
+  useEffect(() => {
+    if (mode !== "quiz") return;
+    if (quiz.phase !== "answered") {
+      setRevealKey(null);
+      hands.quiet();
+      hands.handle.current?.neutral();
+      return;
+    }
+    if (quiz.last?.correct && quiz.last.answeredKey) return; // 맞힌 자리를 이미 켜고 있다
+    const target = quiz.question.target.key;
+    const timer = window.setTimeout(
+      () => {
+        setRevealKey(target);
+        hands.setBow(null);
+        hands.handle.current?.point(target);
+      },
+      quiz.last?.answeredKey ? 700 : 0
+    );
+    return () => window.clearTimeout(timer);
+  }, [quiz.phase, quiz.number, quiz.question]);
+
+  const stopPlayback = () => {
+    songPlayer.stop();
+    demoPlayer.stop();
+    hands.quiet();
+  };
+  const toggleHands = (on: boolean) => {
+    // 소리와 재생 방식이 바뀌므로 켜고 끌 때는 재생을 멈춘다
+    songPlayer.stop();
+    demoPlayer.stop();
+    if (on) hands.show();
+    else hands.hide();
+  };
 
   const resetSequence = () => {
+    stopDemo();
     setSequenceIndex(0);
     setSequenceDone(false);
     setFeedback(null);
@@ -197,7 +264,8 @@ export default function App() {
   const solfegeTask = {
     sequenceId,
     done: sequenceDone,
-    target: sequenceTarget,
+    target: demoTarget ?? sequenceTarget,
+    demo: demoTarget ? `시범 ${demoPlayer.index + 1}/${activeSequence.notes.length}` : null,
     feedback,
     accidental: options.accidental,
     onReset: resetSequence,
@@ -209,15 +277,63 @@ export default function App() {
     includeChromatic: options.includeChromatic,
     onChoice: (choice: string) => answerQuiz({ choice }),
     onHint: () => dispatchQuiz({ type: "hint" }),
-    onListen: () => void playNote(quiz.question.target),
+    onListen: () => void playSoundOnly(quiz.question.target),
     onReset: () => restartQuiz()
   };
   const songTask = {
     songIndex: songPlayer.index,
     songPlaying: songPlayer.playing,
     onPlay: songPlayer.play,
-    onStop: songPlayer.stop,
+    onStop: stopPlayback,
     onStep: songPlayer.stepOnce
+  };
+
+  const viewSwitch = <ViewSwitch on={hands.open} wide={isWide} failure={hands.failure} outdated={updateReady} onChange={toggleHands} />;
+  const captionNote = quizResting ? null : revealKey ? getNoteByKey(revealKey) : selected;
+  const handsStage = hands.open && (
+    <HandsHost
+      handle={hands.handle}
+      attempt={hands.attempt}
+      leftHanded={options.leftHanded}
+      onReady={syncHands}
+      onFail={hands.fail}
+      captionOnTop={mode === "song"}
+      caption={
+        <HandsCaption
+          note={captionNote}
+          resting={quizAsking ? "문제를 푸는 동안 손은 쉬어요" : "손이 쉬고 있어요"}
+          lead={revealKey ? "정답 자리" : demoTarget ? solfegeTask.demo ?? undefined : undefined}
+          bow={hands.bow}
+          accidental={options.accidental}
+        />
+      }
+      actions={
+        <>
+          {mode === "solfege" && (
+            <button type="button" className="hands-demo" onClick={demoPlayer.playing ? stopPlayback : demoPlayer.play}>
+              {demoPlayer.playing ? "멈추기" : "시범 보기"}
+            </button>
+          )}
+          <button type="button" aria-pressed={hands.slow} onClick={() => hands.setSlow(!hands.slow)}>
+            천천히
+          </button>
+        </>
+      }
+    />
+  );
+  const handsNote = hands.open && <p className="hands-note-line">손 모양과 움직임은 계산으로 만들었어요. 바른 자세는 선생님과 함께 확인해 주세요.</p>;
+  const stageInHero = hands.open && !isWide;
+  const stageClass = `has-stage in-${mode}`;
+  const boardProps = {
+    selectedKey: selected.key,
+    targetKey,
+    includeChromatic: options.includeChromatic,
+    leftHanded: options.leftHanded,
+    showFinger: options.showFinger,
+    showNoteName: options.showNoteName,
+    showSolfege: options.showSolfege,
+    accidental: options.accidental,
+    onSelect: handleSelect
   };
 
   return (
@@ -247,9 +363,12 @@ export default function App() {
       </header>
 
       <main className="main-layout">
-        <div className="hero-column">
+        <div className={`hero-column ${stageInHero ? stageClass : ""}`}>
           {mode === "explore" || isWide ? (
-            <SelectedNoteCard note={selected} accidental={options.accidental} onReplay={() => void playNote(selected)} />
+            // 좁은 화면에서 3D 손을 보는 동안은 같은 내용이 무대 위에 적혀 있다
+            !stageInHero && (
+              <SelectedNoteCard note={selected} accidental={options.accidental} onReplay={() => void (quizAsking ? playSoundOnly(selected) : playNote(selected))} />
+            )
           ) : (
             <section className="task-banner" aria-label="지금 할 일" aria-live="polite">
               {mode === "solfege" && <SolfegeTask {...solfegeTask} />}
@@ -257,29 +376,29 @@ export default function App() {
               {mode === "song" && <SongTask {...songTask} />}
             </section>
           )}
-          <Fingerboard
-            selectedKey={selected.key}
-            targetKey={targetKey}
-            includeChromatic={options.includeChromatic}
-            leftHanded={options.leftHanded}
-            showFinger={options.showFinger}
-            showNoteName={options.showNoteName}
-            showSolfege={options.showSolfege}
-            accidental={options.accidental}
-            onSelect={handleSelect}
-          />
+          {!isWide && viewSwitch}
+          {stageInHero && handsStage}
+          {stageInHero ? mode !== "song" && <NotePad {...boardProps} /> : <Fingerboard {...boardProps} />}
+          {stageInHero && handsNote}
           <button type="button" className="sheet-handle" onClick={() => openSheet("view")} aria-label="보기 옵션 열기">
             <ChevronUp size={16} />
             보기 옵션
           </button>
         </div>
 
-        <aside id="mode-panel" className="mode-panel" role="tabpanel" aria-labelledby={`mode-tab-${mode}`}>
-          {mode === "explore" && <ExplorePanel selected={selected} accidental={options.accidental} onOpenHelp={() => openSheet("help")} />}
-          {mode === "solfege" && <SolfegePanel {...solfegeTask} sequenceIndex={sequenceIndex} showTask={isWide} />}
-          {mode === "quiz" && <QuizPanel {...quizTask} onDifficultyChange={(difficulty) => restartQuiz(difficulty)} showTask={isWide} />}
-          {mode === "song" && <SongPanel {...songTask} bpm={options.bpm} onBpmChange={(bpm) => patchOptions({ bpm })} showTask={isWide} />}
-        </aside>
+        <div className={`side-column ${hands.open && isWide ? stageClass : ""}`}>
+          {isWide && viewSwitch}
+          {isWide && handsStage}
+          <aside id="mode-panel" className="mode-panel" role="tabpanel" aria-labelledby={`mode-tab-${mode}`}>
+            {mode === "explore" && <ExplorePanel selected={selected} accidental={options.accidental} onOpenHelp={() => openSheet("help")} />}
+            {mode === "solfege" && <SolfegePanel {...solfegeTask} sequenceIndex={demoTarget ? demoPlayer.index : sequenceIndex} showTask={isWide} />}
+            {mode === "quiz" && <QuizPanel {...quizTask} onDifficultyChange={(difficulty) => restartQuiz(difficulty)} showTask={isWide} />}
+            {mode === "song" && (
+              <SongPanel {...songTask} bpm={options.bpm} onBpmChange={(bpm) => patchOptions({ bpm })} showTask={isWide} showBowing={hands.open} />
+            )}
+          </aside>
+          {isWide && handsNote}
+        </div>
       </main>
 
       {updateReady && (

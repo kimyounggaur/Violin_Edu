@@ -8,6 +8,8 @@ interface SolfegeTaskProps {
   sequenceId: number;
   done: boolean;
   target: SelectedNote | null;
+  /** 3D 손이 시범을 보이는 중이면 "시범 2/5" */
+  demo: string | null;
   feedback: Feedback;
   accidental: AccidentalMode;
   onReset: () => void;
@@ -15,12 +17,12 @@ interface SolfegeTaskProps {
 }
 
 /** 지금 누를 음과 결과 안내. 휴대폰에서는 지판 위(고정 띠), 넓은 화면에서는 패널 안에 놓인다. */
-export function SolfegeTask({ sequenceId, done, target, feedback, accidental, onReset, onSequenceChange }: SolfegeTaskProps) {
+export function SolfegeTask({ sequenceId, done, target, demo, feedback, accidental, onReset, onSequenceChange }: SolfegeTaskProps) {
   return (
     <div className="task">
       {target && (
         <div className="target-card">
-          <span>지금 누를 음</span>
+          <span>{demo ?? "지금 누를 음"}</span>
           <strong>
             {formatSolfege(target, accidental)} · {formatNoteName(target, accidental)}
           </strong>
@@ -30,7 +32,7 @@ export function SolfegeTask({ sequenceId, done, target, feedback, accidental, on
         </div>
       )}
       {feedback && <FeedbackLine feedback={feedback} />}
-      {done && (
+      {done && !demo && (
         <div className="solfege-complete button-row">
           <button type="button" className="primary-button" onClick={onReset}>
             <RotateCcw size={18} />

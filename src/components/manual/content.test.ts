@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CHAPTERS, CHAPTER_BY_ID } from "./chapters";
 import { chapterOfFigure, figureIds, numberFigures, type Block } from "./content";
@@ -21,8 +22,8 @@ const textOf = (block: Block): string[] => {
 };
 
 describe("매뉴얼 본문 구조", () => {
-  it("장은 13개이고 번호·id가 겹치지 않는다", () => {
-    expect(CHAPTERS).toHaveLength(13);
+  it("장은 14개이고 번호·id가 겹치지 않는다", () => {
+    expect(CHAPTERS).toHaveLength(14);
     expect(CHAPTERS.map((chapter) => chapter.no)).toEqual(CHAPTERS.map((_, index) => index + 1));
     expect(new Set(CHAPTERS.map((chapter) => chapter.id)).size).toBe(CHAPTERS.length);
     for (const chapter of CHAPTERS) {
@@ -33,14 +34,14 @@ describe("매뉴얼 본문 구조", () => {
     }
   });
 
-  it("삽화는 80개이고, 모두 자기 장에 정확히 한 번씩 놓인다", () => {
-    expect(ALL_FIGURES).toHaveLength(80);
-    expect(new Set(ALL_FIGURES.map((def) => def.id)).size).toBe(80);
+  it("삽화는 89개이고, 모두 자기 장에 정확히 한 번씩 놓인다", () => {
+    expect(ALL_FIGURES).toHaveLength(89);
+    expect(new Set(ALL_FIGURES.map((def) => def.id)).size).toBe(89);
     expect(FIGURE_GROUPS).toHaveLength(CHAPTERS.length);
 
     const placed = CHAPTERS.flatMap((chapter) => figureIds(chapter));
-    expect(placed).toHaveLength(80);
-    expect(new Set(placed).size).toBe(80);
+    expect(placed).toHaveLength(89);
+    expect(new Set(placed).size).toBe(89);
 
     CHAPTERS.forEach((chapter, index) => {
       expect([...figureIds(chapter)].sort(), `${chapter.no}장`).toEqual(FIGURE_GROUPS[index].map((def) => def.id).sort());
@@ -77,6 +78,7 @@ describe("매뉴얼 본문 구조", () => {
             const [kind, id] = target.split(":");
             if (kind === "chapter") expect(CHAPTER_BY_ID[id], `${chapter.id}: ${target}`).toBeDefined();
             else if (kind === "fig") expect(FIGURES[id], `${chapter.id}: ${target}`).toBeDefined();
+            else if (kind === "file") expect(readFileSync(`public-safe/${id}`, "utf8").length, `${chapter.id}: ${target}`).toBeGreaterThan(100);
             else throw new Error(`알 수 없는 링크 ${target}`);
           }
         }
@@ -122,10 +124,11 @@ describe("매뉴얼 본문 구조", () => {
     }
   });
 
-  it("장마다 '선생님과 함께' 안내가 필요한 곳(12장)에는 선생님 확인 상자가 있다", () => {
+  it("장마다 '선생님과 함께' 안내가 필요한 곳(3·10·13장)에는 선생님 확인 상자가 있다", () => {
     const teacherNotes = (id: string) => CHAPTER_BY_ID[id].blocks.filter((block) => block.t === "note" && block.kind === "teacher").length;
     expect(teacherNotes("basics")).toBeGreaterThanOrEqual(2);
     expect(teacherNotes("fingers")).toBeGreaterThanOrEqual(1);
+    expect(teacherNotes("hands")).toBeGreaterThanOrEqual(2);
   });
 });
 

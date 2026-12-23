@@ -2,7 +2,7 @@ import { cta, fig, h, p, ul, type Chapter } from "../content";
 
 export const chapter: Chapter = {
   id: "help",
-  no: 13,
+  no: 14,
   title: "용어와 문제 해결",
   summary: "낯선 낱말 풀이와 자주 막히는 일",
   blocks: [
@@ -23,7 +23,7 @@ export const chapter: Chapter = {
     h("더 찾아보려면"),
     ul(
       "화면 맨 위의 **그림 찾아보기** 탭에서 그림 이름으로 찾아가요.",
-      "소리 문제는 [11장](chapter:sound), 마커에 적히는 글자는 [10장](chapter:options), 손가락 번호는 [3장](chapter:fingers)을 보세요.",
+      "소리 문제는 [12장](chapter:sound), 마커에 적히는 글자는 [11장](chapter:options), 손가락 번호는 [3장](chapter:fingers)을 보세요.",
       "처음 화면으로 돌아가려면 [1장](chapter:start)의 '화면 구성'을 보세요."
     ),
     cta("탐색 모드로 돌아가기", { type: "mode", mode: "explore" })

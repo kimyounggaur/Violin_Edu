@@ -3,11 +3,11 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./support/app";
 import { FakeHost, makeVariant } from "./support/static-server";
 
-// 온라인 매뉴얼: 상단 헤더 버튼, 열고 닫기, 13개 장과 삽화 80장, 주소 이동, 오프라인.
+// 온라인 매뉴얼: 상단 헤더 버튼, 열고 닫기, 14개 장과 삽화 89장, 주소 이동, 오프라인.
 // ※ support/app.ts 의 app.errors 는 시험이 읽을 수 없는 상태라(아래 collectErrors 참고) 이 파일은 오류를 직접 모은다.
 
-const CHAPTER_IDS = ["start", "board", "fingers", "map", "notes", "explore", "solfege", "quiz", "song", "options", "sound", "basics", "help"];
-const TOTAL_FIGURES = 80;
+const CHAPTER_IDS = ["start", "board", "fingers", "map", "notes", "explore", "solfege", "quiz", "song", "hands", "options", "sound", "basics", "help"];
+const TOTAL_FIGURES = 89;
 const WIDE = 860; // 이 너비부터 차례가 왼쪽에 늘 보인다
 
 const trigger = (page: Page) => page.getByRole("button", { name: "온라인 매뉴얼 열기" });
@@ -268,11 +268,11 @@ test.describe("차례와 그림 찾아보기", () => {
     }
   });
 
-  test("그림 찾아보기에는 80장이 번호와 함께 있고, 고르면 그 그림으로 간다", async ({ app, page }) => {
+  test("그림 찾아보기에는 89장이 번호와 함께 있고, 고르면 그 그림으로 간다", async ({ app, page }) => {
     await app.open();
     await trigger(page).click();
     if (isWide(page)) await page.getByRole("tab", { name: /그림 찾아보기/ }).click();
-    else await page.getByRole("button", { name: /그림 찾아보기, 그림 80개/ }).click();
+    else await page.getByRole("button", { name: /그림 찾아보기, 그림 89개/ }).click();
     await expect(toc(page).getByRole("tab", { name: /그림 찾아보기/ })).toHaveAttribute("aria-selected", "true");
     await expect(toc(page).getByRole("link")).toHaveCount(TOTAL_FIGURES);
     await expect(toc(page).getByRole("link").first()).toContainText("그림 1-1");
@@ -286,7 +286,7 @@ test.describe("차례와 그림 찾아보기", () => {
   });
 });
 
-test.describe("13개 장과 삽화 80장", () => {
+test.describe("14개 장과 삽화 89장", () => {
   test("다음 장 버튼으로 끝까지 읽어 가며 모든 그림이 제대로 놓인다", async ({ app, page }) => {
     test.setTimeout(120_000);
     const errors = collectErrors(page);

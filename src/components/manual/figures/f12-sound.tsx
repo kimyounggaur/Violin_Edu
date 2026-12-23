@@ -3,7 +3,7 @@ import { IconCheck, IconHand, IconNote, IconSpeaker } from "./icons";
 import { Pin, Ui } from "./ui";
 import type { FigureDef } from "./types";
 
-/* 11-1 소리가 나기까지 */
+/* 12-1 소리가 나기까지 */
 function SoundChain() {
   const steps = [
     { title: "지판을 눌러요", text: "손가락 자리를 탭해요", icon: "hand" },
@@ -46,7 +46,7 @@ function SoundChain() {
   );
 }
 
-/* 11-2 소리가 안 날 때 */
+/* 12-2 소리가 안 날 때 */
 function NoSoundChecklist() {
   const items = [
     { title: "소리 아이콘이 켜져 있나요?", text: "맨 위 스피커 아이콘에 ✕ 표시가 있으면 꺼진 거예요. 눌러서 켜요." },
@@ -92,7 +92,7 @@ function IconWifi({ cx, cy, s = 22, off = false }: { cx: number; cy: number; s?:
   );
 }
 
-/* 11-3 오프라인에서도 열려요 */
+/* 12-3 오프라인에서도 열려요 */
 function OfflineFlow() {
   const cards = [
     { n: 1, title: "처음 한 번", text: "인터넷에 연결해 열어요", icon: "wifi" },
@@ -141,7 +141,7 @@ function OfflineFlow() {
   );
 }
 
-/* 11-4 새 버전 알림(앱 화면) */
+/* 12-4 새 버전 알림(앱 화면) */
 function UpdateToastUi() {
   return (
     <Ui>
@@ -164,7 +164,7 @@ function UpdateToastUi() {
   );
 }
 
-/* 11-5 홈 화면에 추가 */
+/* 12-5 홈 화면에 추가 */
 /** 앱 화면을 아주 단순하게 줄인 그림(머리줄·지판·아래 탭) */
 function MiniApp({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   const boardY = y + 20;
@@ -197,7 +197,7 @@ function MiniApp({ x, y, w, h }: { x: number; y: number; w: number; h: number })
   );
 }
 
-/* 11-5 홈 화면에 추가 */
+/* 12-5 홈 화면에 추가 */
 function AddToHome() {
   return (
     <Svg h={262}>
@@ -232,7 +232,7 @@ function AddToHome() {
   );
 }
 
-/* 11-6 이 기기에 저장되는 것 */
+/* 12-6 이 기기에 저장되는 것 */
 function SavedSettings() {
   const saved = ["보기 옵션 전부", "소리 · 햅틱 · 다크 모드", "연습곡 빠르기", "처음 안내를 봤는지"];
   const notSaved = ["퀴즈 진행과 점수", "지금 선택한 음", "연습곡 재생 위치"];
