@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useMemo, type MutableRefObject, type ReactNode } from "react";
-import type { BowDirection, Stroke } from "../../lib/hands3d/bowing";
+import type { BowDirection } from "../../lib/hands3d/bowing";
+import type { PlayRequest } from "../../lib/hands3d/motion";
 import { fetchHandsFile } from "./handsFile";
 import { HandsLoading } from "./HandsLoading";
 import type { HandsStageProps } from "./HandsStage";
@@ -21,7 +22,7 @@ export type HandsFailure = "load" | "webgl";
 /** 앱이 두 손에게 시키는 일. 시각은 모두 performance.now 기준 ms */
 export interface HandsHandle {
   /** 음 하나를 켠다. at 은 소리가 귀에 들리는 때다. 고른 활 방향을 돌려준다 */
-  play: (note: { key: string; at: number; ms: number; beats?: number; stroke?: Stroke }) => BowDirection;
+  play: (note: PlayRequest) => BowDirection;
   /** 곡을 시작하기 전: 활을 활털 uc(mm) 자리로 옮기고 왼손을 첫 자리에 둔다 */
   prepare: (key: string, uc: number, ms: number) => void;
   /** 활 없이 왼손만 그 자리를 짚는다 */

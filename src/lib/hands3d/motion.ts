@@ -4,6 +4,8 @@
 //   짚는 손가락은 소리보다 조금 먼저 내려앉고 떼는 손가락은 소리가 바뀌는 순간에 뗀다.
 // - 오른손: 활의 상태를 숫자 셋(줄 높이 0~3, 활털 자리 mm, 줄에서 들린 높이 mm)으로 나타내고,
 //   줄·활털 자리마다 계산해 둔 자세 사이를 이어 팔과 활을 놓는다.
+// - 줄 바꾸기: 앞 음이 끝나기 전부터 앞 줄을 축으로 기울다가, 두 줄에 함께 닿는 각을 지나 새 줄을 축으로 마저 돈다.
+//   그래서 활은 늘 소리 나는 줄에만 닿아 있고, 손은 천천히 움직인다. 다음 음을 미리 알아야 하므로 악보를 켤 때만 그렇다.
 // - 소리와 맞추기: 소리가 귀에 들리는 때(at)를 받아서 활은 그때 긋기 시작하고, 그 전에 줄과 손가락을 준비한다.
 //
 // 화면을 모르는 순수한 계산이라 단위 시험으로 확인한다(motion.test.ts).
@@ -13,9 +15,17 @@ import { BOW, nextStroke, type BowDirection, type Stroke } from "./bowing";
 import { clamp, copyPose, ease, mixPose, mixQuat, PoseTable, rotate, type Pose } from "./pose";
 
 export const STRING_ORDER: readonly StringId[] = ["G", "D", "A", "E"];
+/** 그 자리("A:2")가 놓인 줄의 높이(0~3) */
+const levelOf = (key: string) => STRING_ORDER.indexOf(key[0] as StringId);
 
-/** 줄을 바꾸는 시간(ms). 소리가 나기 직전에 활이 옆줄 높이로 넘어간다 */
-const CROSS_MS = 110;
+/** 줄 바꾸기에 쓰는 시간: 앞 음의 끝과 새 음의 처음을 이 비율(두 음 가운데 짧은 쪽 길이에 대한)만큼씩. 가장 짧은 값과 긴 값(ms) */
+const CROSS_SHARE = 0.22;
+const CROSS_MS: readonly [number, number] = [80, 260];
+/** 활이 앞 줄을 떠나 새 줄에 닿는 때는 새 소리보다 이만큼 앞이다: 앞 음 길이의 비율(소리는 97%에서 끝나므로 그 틈에 든다)과, 가장 짧은 값(ms) */
+const TOUCH_SHARE = 0.02;
+const TOUCH_MS = 14;
+/** 새 줄에 닿는 순간 아직 덜 돈 각(이웃한 두 줄 사이 = 1). 옆줄에서 이어 올 때는 두 줄에 함께 닿는 가운데, 떠서 오거나 건너뛸 때는 그 줄에만 닿는 자리다 */
+const [SHARED_EDGE, OWN_EDGE] = [0.5, 0.3];
 /** 짚는 손가락이 소리보다 먼저 내려앉는 시간대, 떼는 손가락이 떨어지는 시간대(소리가 나는 때 기준 ms) */
 const PRESS: readonly [number, number] = [-95, -5];
 const RELEASE: readonly [number, number] = [-10, 95];
@@ -74,6 +84,22 @@ function slice(curve: (x: number) => number, until: number) {
 const bowCurve = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 const linear = (x: number) => x;
 
+/** (x0, y0)을 지나는 ease. 양 끝에서는 멈춰 있고, 지나는 점에서 빠르기가 꺾이지 않는다 */
+export function easeThrough(x0: number, y0: number) {
+  const slope = 1.5 * Math.min(y0 / x0, (1 - y0) / (1 - x0));
+  return (x: number) => {
+    if (x < x0) {
+      const t = x / x0;
+      return y0 * ease(t) - slope * x0 * t * t * (1 - t);
+    }
+    const t = (x - x0) / (1 - x0);
+    return y0 + (1 - y0) * ease(t) + slope * (1 - x0) * t * (1 - t) * (1 - t);
+  };
+}
+
+/** 줄 바꾸기의 절반: 새 줄에 닿기 전과 닿은 뒤에 각각 쓰는 시간(ms) */
+const halfCross = (ms: number) => clamp(ms * CROSS_SHARE, ...CROSS_MS);
+
 export interface PlayRequest {
   /** 자리 이름("A:2") */
   key: string;
@@ -85,6 +111,8 @@ export interface PlayRequest {
   beats?: number;
   /** 악보에서 정해 둔 활. 없으면 앞 음과 반대쪽으로 긋는다 */
   stroke?: Stroke;
+  /** 바로 이어서 나올 음. 알려 주면 이 음이 끝나기 전부터 활을 그 줄 쪽으로 기울인다 */
+  next?: { key: string; ms: number };
 }
 
 export interface MotionStatus {
@@ -119,6 +147,8 @@ export class HandsMotion {
   private readonly level = new Track(1);
   private readonly uc = new Track(BOW.start);
   private readonly lift = new Track(REST_LIFT);
+  /** 계획해 둔 줄 바꾸기: 어느 줄로(0~3), 언제 닿는지 */
+  private crossing: { to: number; touch: number } | null = null;
   /** 관절 묶음별 움직임 시간대: 0 손바닥·팔·엄지, 1~4 손가락 */
   private windows: Array<readonly [number, number]> = Array.from({ length: 5 }, () => [0, 0] as const);
   private leftEnd = 0;
@@ -198,12 +228,17 @@ export class HandsMotion {
     const stroke = request.stroke ?? nextStroke(arrival, request.beats ?? 1, this.stroke.dir);
     if (this.reduced) {
       this.jump(this.uc, now, (stroke.from + stroke.to) / 2);
-      this.jump(this.level, now, STRING_ORDER.indexOf(string));
+      this.jump(this.level, now, levelOf(request.key));
       this.jump(this.lift, now, 0);
     } else {
-      this.approach(now, at, string, stroke.from, 0);
+      const target = levelOf(request.key);
+      const far = Math.abs(this.level.at(now) - target) > 1.5;
+      // 앞 음을 켤 때 이미 이 줄로 돌기로 했으면 그대로 이어 간다
+      if (this.crossing?.to !== target || this.crossing.touch > at + 30) this.turn(now, at, target, halfCross(request.ms));
+      this.approach(now, at, stroke.from, 0, far);
       this.uc.then(at, end, stroke.to, bowCurve, stroke.from);
       this.lift.then(end + HOLD_MS, end + HOLD_MS + LIFT_MS, REST_LIFT);
+      if (request.next) this.lean(end, request.ms, target, request.next);
     }
     this.stroke = { dir: stroke.dir, t0: at, t1: end, string };
     this.sampledAt = -Infinity;
@@ -215,9 +250,12 @@ export class HandsMotion {
     this.key = key;
     if (this.reduced) {
       this.jump(this.uc, now, uc);
-      this.jump(this.level, now, STRING_ORDER.indexOf(key[0] as StringId));
+      this.jump(this.level, now, levelOf(key));
     } else {
-      this.approach(now, now + ms, key[0] as StringId, uc, 4);
+      const far = Math.abs(this.level.cut(now) - levelOf(key)) > 1.5;
+      this.level.then(now, now + ms, levelOf(key));
+      this.crossing = null;
+      this.approach(now, now + ms, uc, 4, far);
     }
     // 다음 음이 내림활이면 올림활 뒤처럼 이어지게
     this.stroke = { dir: -1, t0: now, t1: now, string: key[0] as StringId };
@@ -246,6 +284,7 @@ export class HandsMotion {
     } else {
       this.uc.cut(now);
       this.level.cut(now);
+      this.crossing = null;
       this.lift.cut(now);
       this.uc.then(now, now + 520, 300);
       this.level.then(now, now + 520, 1.5);
@@ -261,6 +300,7 @@ export class HandsMotion {
     } else {
       this.uc.cut(now);
       this.level.cut(now);
+      this.crossing = null;
       if (this.lift.cut(now) < height) this.lift.then(now + 40, now + 40 + LIFT_MS, height);
     }
     this.stroke = { ...this.stroke, t1: Math.min(this.stroke.t1, now) };
@@ -272,14 +312,33 @@ export class HandsMotion {
     track.then(now, now, value);
   }
 
-  /** 활을 at 까지 그 줄의 시작 자리로 옮긴다. 앞 음의 긋기가 이어지는 중이면 그대로 이어 간다 */
-  private approach(now: number, at: number, string: StringId, from: number, height: number) {
-    const target = STRING_ORDER.indexOf(string);
-    const crossStart = Math.max(now, at - CROSS_MS);
-    const crossEnd = Math.max(at, crossStart + MIN_MOVE_MS * 0.75);
-    const level = this.level.cut(crossStart);
-    if (Math.abs(level - target) > 1e-3) this.level.then(crossStart, crossEnd, target);
+  /** 활을 그 줄로 돌린다. 소리가 날 때까지 줄에 닿고, 남은 각은 그 뒤 half 동안 마저 돈다 */
+  private turn(now: number, at: number, target: number, half: number) {
+    const way = Math.abs(target - this.level.cut(now));
+    const landing = way > 1 || this.lift.at(now) > 1;
+    const edge = landing ? OWN_EDGE : SHARED_EDGE;
+    const touch = Math.max(landing ? at : at - TOUCH_MS, now + MIN_MOVE_MS * 0.6);
+    const start = Math.max(now, touch - half);
+    this.crossing = { to: target, touch };
+    if (way < 1e-3) return;
+    this.level.then(start, touch + half, target, way > edge ? easeThrough((touch - start) / (touch + half - start), 1 - edge / way) : ease);
+  }
 
+  /**
+   * 이어서 나올 음이 바로 옆줄이면 지금 음이 끝나기 전부터 활을 그쪽으로 기울인다.
+   * 두 줄에 함께 닿는 순간을 두 소리 사이의 틈에 두고, 그 앞뒤로 같은 시간을 쓴다
+   */
+  private lean(end: number, ms: number, from: number, next: { key: string; ms: number }) {
+    const to = levelOf(next.key);
+    if (Math.abs(to - from) !== 1) return;
+    const touch = end - Math.max(TOUCH_MS, ms * TOUCH_SHARE);
+    const half = halfCross(Math.min(ms, next.ms));
+    this.level.then(Math.max(touch - half, this.level.end), touch + half, to);
+    this.crossing = { to, touch };
+  }
+
+  /** 활을 at 까지 활털 from 자리로 옮기고 줄에서 height 높이에 둔다. 앞 음의 긋기가 이어지는 중이면 그대로 이어 간다 */
+  private approach(now: number, at: number, from: number, height: number, far: boolean) {
     const jump = Math.abs(this.uc.at(at) - from);
     if (jump > 2) {
       this.uc.cut(now);
@@ -290,7 +349,7 @@ export class HandsMotion {
 
     const height0 = this.lift.cut(now);
     // 줄을 건너뛰거나 활을 멀리 옮길 때는 줄에서 살짝 들었다 놓는다
-    const hop = jump > 45 ? 16 : Math.abs(level - target) > 1.5 ? 7 : 0;
+    const hop = jump > 45 ? 16 : far ? 7 : 0;
     if (hop > Math.max(height0, height)) {
       const middle = (now + at) / 2;
       this.lift.then(now, middle, hop);
@@ -339,9 +398,13 @@ export class HandsMotion {
     const up = rotate(this.vec, quat, 0, 0, 0, 1);
     for (let k = 0; k < 3; k += 1) {
       const [p, q] = [first.origin[k] - along[0][k] * uc, second.origin[k] - along[1][k] * uc];
-      pos[k] = p + (q - p) * blend + up[k] * lift;
+      pos[k] = p + (q - p) * blend;
     }
-    if (lift !== 0) for (let j = 0; j < this.right.pos.length; j += 1) this.right.pos[j] += up[j % 3] * lift;
+    // 활털은 두 줄 가운데 높은 쪽에 얹힌다. 줄을 바꾸는 동안에도 앞 줄에 붙어 돌다가 새 줄로 옮겨 앉는다
+    const height = (top: readonly number[]) => up[0] * (top[0] - pos[0]) + up[1] * (top[1] - pos[1]) + up[2] * (top[2] - pos[2]);
+    const raise = lift + (blend > 0 ? Math.max(height(first.origin), height(second.origin)) : 0);
+    for (let k = 0; k < 3; k += 1) pos[k] += up[k] * raise;
+    if (raise !== 0) for (let j = 0; j < this.right.pos.length; j += 1) this.right.pos[j] += up[j % 3] * raise;
   }
 
   private poseOnString(string: StringId, uc: number, out: Pose, other: Pose) {

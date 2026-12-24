@@ -5,8 +5,11 @@ export interface SongPlayerOptions<N> {
   /** 그 음이 몇 박인지 */
   beatsOf: (note: N) => number;
   bpm: number;
-  /** 음을 낼 차례가 되었을 때(화면 강조·소리). due 는 원래 내야 할 때(performance.now 기준 ms)로, 실제로 불린 때보다 조금 이를 수 있다 */
-  onNote: (note: N, index: number, due: number) => void;
+  /**
+   * 음을 낼 차례가 되었을 때(화면 강조·소리). due 는 원래 내야 할 때(performance.now 기준 ms)로, 실제로 불린 때보다 조금 이를 수 있다.
+   * next 는 이어서 저절로 나올 음이다. 마지막 음이거나 한 음씩 들을 때는 없다
+   */
+  onNote: (note: N, index: number, due: number, next?: N) => void;
   /** 재생을 누른 뒤 첫 음까지의 준비 시간(ms). 3D 손이 활을 시작 자리로 옮기는 동안이다 */
   leadInMs?: number;
   /** 준비 시간이 시작될 때 */
@@ -46,10 +49,10 @@ export function useSongPlayer<N>({ notes, beatsOf, bpm, onNote, leadInMs = 0, on
     }
   };
 
-  const show = (i: number, due: number) => {
+  const show = (i: number, due: number, next?: N) => {
     indexRef.current = i;
     setIndex(i);
-    onNoteRef.current(notes[i], i, due);
+    onNoteRef.current(notes[i], i, due, next);
   };
 
   const stop = useCallback(() => {
@@ -71,7 +74,7 @@ export function useSongPlayer<N>({ notes, beatsOf, bpm, onNote, leadInMs = 0, on
       }
       const now = performance.now();
       const due = now - planned > CATCH_UP_LIMIT_MS ? now : planned;
-      show(i, due);
+      show(i, due, notes[i + 1]);
       const beatMs = 60000 / bpmRef.current;
       const next = due + beatMs * beatsRef.current(notes[i]);
       timer.current = window.setTimeout(() => step(i + 1, next), Math.max(0, next - now));

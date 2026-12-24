@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadHandsAsset } from "../../test/handsAsset";
-import { SONGS } from "../music/songs";
+import { SOLFEGE_SEQUENCES, SONGS, type SongNote } from "../music/songs";
 import { FINGER_NAMES } from "./asset";
 import { planStrokes } from "./bowing";
-import { HandsMotion, REST_LIFT, STRING_ORDER, Track } from "./motion";
+import { easeThrough, HandsMotion, REST_LIFT, STRING_ORDER, Track } from "./motion";
 import { PoseTable, rotate } from "./pose";
 import { ArmSkin } from "./skin";
 
@@ -32,6 +32,48 @@ function gripInBow() {
   });
 }
 
+/** 활털과 각 줄 사이의 틈(mm). 0 이면 줄에 얹혀 있다 */
+function stringGaps() {
+  const up = rotate(new Float32Array(3), motion.bow.quat, 0, 0, 0, 1);
+  return STRING_ORDER.map((id) => {
+    const { nut, bridge, r } = header.strings[id];
+    const t = header.bowX / 328;
+    const [y, z] = [nut[1] + (bridge[1] - nut[1]) * t, nut[2] + (bridge[2] - nut[2]) * t];
+    return (motion.bow.pos[1] - y) * up[1] + (motion.bow.pos[2] - z) * up[2] - r;
+  });
+}
+
+/** 활의 기울기(도) */
+function bowAngle() {
+  const along = rotate(new Float32Array(3), motion.bow.quat, 0, 1, 0, 0);
+  return (Math.atan(along[2] / along[1]) * 180) / Math.PI;
+}
+
+/**
+ * 앱처럼 곡을 켠다: 소리가 나기 110ms 전에 그 음과 다음 음을 함께 알려 준다. 2ms 마다 look 을 부른다.
+ * string 은 그때 소리 나는 줄(앱의 활 소리는 음 길이의 97%에서 끝난다. 그 뒤의 틈에는 null)
+ */
+function playScore(notes: readonly SongNote[], bpm: number, look: (t: number, string: string | null) => void) {
+  const strokes = planStrokes(notes.map((note) => note[3]));
+  const lengths = notes.map((note) => (note[3] * 60000) / bpm);
+  const key = (note: SongNote) => `${note[0]}:${note[1]}`;
+  motion.prepare(0, key(notes[0]), strokes[0].from, 380);
+  let at = 600;
+  notes.forEach((note, i) => {
+    const next = notes[i + 1] && { key: key(notes[i + 1]), ms: lengths[i + 1] };
+    motion.play(at - 110, { key: key(note), at, ms: lengths[i], stroke: strokes[i], next });
+    for (let t = at - 108; t < at + lengths[i] - 110; t += 2) {
+      motion.sample(t);
+      const before = i > 0 && t < at - lengths[i - 1] * 0.03 ? notes[i - 1][0] : null;
+      look(t, t >= at ? note[0] : before);
+    }
+    at += lengths[i];
+  });
+}
+
+/** 앱에 있는 악보 전부(제목이 같은 것은 하나로) */
+const SCORES = [...new Map<string, readonly SongNote[]>([...SONGS, ...SOLFEGE_SEQUENCES].map((song) => [song.title, song.notes]))];
+
 describe("시간표(Track)", () => {
   it("자른 자리에서 값이 튀지 않고, 이어 붙인 계획을 따른다", () => {
     const track = new Track(0);
@@ -44,6 +86,21 @@ describe("시간표(Track)", () => {
     expect(track.at(60)).toBeCloseTo(before);
     expect(track.at(160)).toBe(2);
     expect(track.end).toBe(160);
+  });
+});
+
+describe("easeThrough", () => {
+  it("정한 점을 지나고, 되돌아가거나 꺾이지 않는다", () => {
+    for (const [x0, y0] of [[0.5, 0.5], [0.32, 0.5], [0.35, 0.9], [0.8, 0.4]]) {
+      const curve = easeThrough(x0, y0);
+      expect(curve(0)).toBeCloseTo(0);
+      expect(curve(x0)).toBeCloseTo(y0);
+      expect(curve(1)).toBeCloseTo(1);
+      for (let x = 0.01; x <= 1; x += 0.01) expect(curve(x)).toBeGreaterThanOrEqual(curve(x - 0.01));
+      const slope = (x: number) => (curve(x + 1e-4) - curve(x - 1e-4)) / 2e-4;
+      expect(slope(x0 - 2e-4)).toBeCloseTo(slope(x0 + 2e-4), 1);
+    }
+    expect(easeThrough(0.5, 0.5)(0.25)).toBeCloseTo(0.15625); // 한가운데를 지나면 보통 ease 와 같다
   });
 });
 
@@ -115,6 +172,81 @@ describe("연주 엔진", () => {
     });
     // 90 BPM에서 가장 빠른 순간의 활 속도는 평균의 약 1.6배(초당 42cm쯤)다. 10ms에 6mm를 넘으면 활이 튄 것이다
     expect(fastest).toBeLessThan(6);
+  });
+
+  it.each(SCORES)("%s: 소리 나는 동안 활은 그 줄에만 닿아 있다", (_, notes) => {
+    for (const bpm of [45, 90, 120]) {
+      let [loose, near] = [0, Infinity];
+      motion = new HandsMotion(asset);
+      playScore(notes, bpm, (_t, string) => {
+        if (!string) return;
+        const gaps = stringGaps();
+        const own = STRING_ORDER.findIndex((id) => id === string);
+        loose = Math.max(loose, Math.abs(gaps[own]));
+        near = Math.min(near, ...gaps.filter((_gap, i) => i !== own));
+      });
+      expect(loose, `${bpm}: 켜는 줄과 활털 사이`).toBeLessThan(0.1);
+      expect(near, `${bpm}: 옆줄과 활털 사이`).toBeGreaterThan(0.02);
+    }
+  });
+
+  it("줄을 바꿀 때는 앞 음이 끝나기 전부터 기울기 시작해, 새 음이 난 뒤에 다 돈다", () => {
+    const angles: Array<[number, number]> = [];
+    // 작은별 7번 음(E현, 두 박) → 8번 음(A현): 활 끝 쪽이라 손이 가장 크게 움직이는 곳
+    const start = 600 + (60000 / 90) * 8;
+    let [last, fastest] = [null as number[] | null, 0];
+    playScore(SONGS[0].notes, 90, (t) => {
+      if (Math.abs(t - start) > 320) return;
+      angles.push([t - start, bowAngle()]);
+      const frog = [...motion.bow.pos];
+      if (last) fastest = Math.max(fastest, Math.hypot(...frog.map((value, k) => value - last![k])) / 0.002);
+      last = frog;
+    });
+    const angleAt = (ms: number) => angles.find(([t]) => t >= ms)![1];
+    const [e, a] = [angleAt(-300), angleAt(300)];
+    const done = (ms: number) => (angleAt(ms) - e) / (a - e);
+    expect(a - e).toBeGreaterThan(13);
+    expect(done(-100)).toBeGreaterThan(0.05); // 앞 음이 아직 나는 동안 미리 기운다
+    expect(done(-100)).toBeLessThan(0.45); // 그래도 새 줄에는 닿지 않는다
+    expect(done(0)).toBeGreaterThan(0.5); // 소리가 날 때는 새 줄에 있다
+    expect(done(0)).toBeLessThan(0.75);
+    expect(done(150)).toBeCloseTo(1, 2);
+    expect(fastest, "활 쥔 손의 가장 빠른 속도(mm/s)").toBeLessThan(750); // 0.11초에 넘어가던 때는 1,680
+  });
+
+  it("다음 음을 모를 때도 소리 전에 새 줄에 닿고, 줄을 건너뛸 때는 떴다가 그 줄에만 내려앉는다", () => {
+    motion.prepare(0, "A:0", 140, 380);
+    motion.play(600, { key: "A:0", at: 710, ms: 950 });
+    motion.play(1550, { key: "E:0", at: 1660, ms: 950 });
+    motion.sample(1660);
+    expect(stringGaps()[3]).toBeLessThan(0.1);
+    expect(stringGaps()[2]).toBeGreaterThan(0.02);
+    motion.sample(1900);
+    expect(stringGaps()[2]).toBeGreaterThan(1.2);
+
+    motion.play(2500, { key: "G:0", at: 2610, ms: 950 });
+    motion.sample(2555);
+    expect(Math.min(...stringGaps())).toBeGreaterThan(5);
+    motion.sample(2610);
+    const [g, d] = stringGaps();
+    expect(g).toBeLessThan(0.1);
+    expect(d).toBeGreaterThan(0.5);
+  });
+
+  it("줄을 바꾸는 도중에 멈추거나 다른 자리를 누르면 그때부터 새로 간다", () => {
+    const star = { key: "A:0", at: 710, ms: 667, next: { key: "E:0", ms: 667 } };
+    motion.play(600, star);
+    motion.rest(1300); // 활이 E현 쪽으로 기울던 중
+    motion.sample(3000);
+    expect(bowAngle()).toBeLessThan(-12.9);
+    expect(bowAngle()).toBeGreaterThan(-20); // 넘어가지 않고 그 자리에서 들렸다
+    expect(motion.status(3000).lift).toBeCloseTo(REST_LIFT);
+
+    motion.play(4000, { ...star, at: 4110 });
+    motion.play(4700, { key: "D:0", at: 4810, ms: 667 }); // E현으로 가던 활을 D현으로
+    motion.sample(5200);
+    expect(Math.abs(stringGaps()[1])).toBeLessThan(0.1);
+    expect(motion.status(5000)).toMatchObject({ sounding: "D", bowing: true });
   });
 
   it("활을 쥔 손끝은 활이 어디에 있든 활에 붙어 있다", () => {

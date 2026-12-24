@@ -18,6 +18,8 @@ export interface BowRequest {
   stroke?: Stroke;
   /** 박자에 맞춰 원래 내야 할 때(performance.now 기준 ms) */
   due?: number;
+  /** 바로 이어서 나올 음(활을 그 줄 쪽으로 미리 기울인다) */
+  next?: { key: string; seconds: number };
 }
 
 /** 3D 손 보기의 상태와, 소리에 맞춰 두 손을 움직이는 일 */
@@ -53,9 +55,10 @@ export function useHands(soundOn: boolean) {
 
   /** 음 하나를 활로 켠다. 소리가 들리는 때를 알아낸 뒤 그 시각에 맞춰 손과 활을 보낸다 */
   const bowNote = async (note: SelectedNote, request?: BowRequest) => {
-    const { seconds, beats, stroke, due }: BowRequest = request ?? { seconds: SINGLE_NOTE_SECONDS * (slow ? 2 : 1), beats: 1 };
+    const { seconds, beats, stroke, due, next }: BowRequest = request ?? { seconds: SINGLE_NOTE_SECONDS * (slow ? 2 : 1), beats: 1 };
     const at = await playBowed(note.note, seconds * 0.97, soundOn, due);
-    if (handle.current) setBow(handle.current.play({ key: note.key, at, ms: seconds * 1000, beats, stroke }));
+    const upcoming = next && { key: next.key, ms: next.seconds * 1000 };
+    if (handle.current) setBow(handle.current.play({ key: note.key, at, ms: seconds * 1000, beats, stroke, next: upcoming }));
   };
 
   /** 소리와 활을 멈춘다(왼손은 그 자리에 둔다) */
