@@ -42,13 +42,26 @@ async function writeMeta(meta) {
   await cache.put("/__meta__", new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
 }
 
+let metaQueue = Promise.resolve();
+
+function updateMeta(updater) {
+  const run = metaQueue.then(async () => {
+    const current = await readMeta();
+    const next = updater(current);
+    await writeMeta(next);
+    return next;
+  });
+  metaQueue = run.catch(() => undefined);
+  return run;
+}
+
 /** 3D 손 파일을 이 빌드의 저장본에 넣는다. 앞 빌드에 같은 이름이 있으면(이름에 내용 지문이 있다) 받지 않고 옮긴다 */
 async function keepHands() {
   const cache = await caches.open(CURRENT);
   await Promise.all(
     HANDS.map(async (url) => {
       const saved = await caches.match(url);
-      await (saved ? cache.put(url, saved) : cache.add(url));
+      await (saved ? cache.put(url, saved.clone()) : cache.add(url));
     })
   );
 }
@@ -57,13 +70,14 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      const meta = await readMeta();
-      let previous = meta.previous ?? null;
-      if (meta.current && meta.current !== CURRENT) previous = meta.current;
-      // 0.1.0(캐시 우선)에서 처음 넘어올 때는 옛 캐시를 "바로 앞 세대"로 한 번 남긴다
-      if (!meta.current && keys.includes(LEGACY)) previous = LEGACY;
-      await writeMeta({ ...meta, current: CURRENT, previous });
-      const keep = new Set([CURRENT, previous, META]);
+      const meta = await updateMeta((current) => {
+        let previous = current.previous ?? null;
+        if (current.current && current.current !== CURRENT) previous = current.current;
+        // 0.1.0(캐시 우선)에서 처음 넘어올 때는 옛 캐시를 "바로 앞 세대"로 한 번 남긴다
+        if (!current.current && keys.includes(LEGACY)) previous = LEGACY;
+        return { ...current, current: CURRENT, previous };
+      });
+      const keep = new Set([CURRENT, meta.previous, META]);
       await Promise.all(keys.filter((key) => key.startsWith(PREFIX) && !keep.has(key)).map((key) => caches.delete(key)));
       await self.clients.claim();
     })()
@@ -78,9 +92,8 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "KEEP_HANDS") {
     event.waitUntil(
       (async () => {
-        const meta = await readMeta();
-        if (!meta.hands) await writeMeta({ ...meta, hands: true });
-        await keepHands();
+        await updateMeta((meta) => (meta.hands ? meta : { ...meta, hands: true }));
+        await keepHands().catch(() => undefined);
       })()
     );
   }
@@ -93,10 +106,6 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   event.respondWith(request.mode === "navigate" ? pageNetworkFirst(request) : fileCacheFirst(request));
 });
-
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 async function savedPage() {
   return (
@@ -112,15 +121,20 @@ async function pageNetworkFirst(request) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response;
   });
+  // 타임아웃 뒤에 늦게 실패해도 unhandledrejection 이 나지 않게 미리 받아 둔다
+  network.catch(() => undefined);
+  let timer;
   try {
     return await Promise.race([
       network,
-      wait(PAGE_TIMEOUT_MS).then(() => {
-        throw new Error("timeout");
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), PAGE_TIMEOUT_MS);
       })
     ]);
   } catch {
     return savedPage();
+  } finally {
+    clearTimeout(timer);
   }
 }
 

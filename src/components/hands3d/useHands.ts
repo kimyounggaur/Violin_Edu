@@ -28,9 +28,11 @@ export function useHands(soundOn: boolean) {
   const [slow, setSlow] = useState(false);
   const [bow, setBow] = useState<BowDirection | null>(null);
   const handle = useRef<HandsHandle | null>(null);
+  const bowSeq = useRef(0);
 
   const show = () => {
     if (open) return;
+    bowSeq.current += 1;
     setFailure(null);
     setAttempt((count) => count + 1);
     setOpen(true);
@@ -38,12 +40,14 @@ export function useHands(soundOn: boolean) {
   };
 
   const hide = useCallback(() => {
+    bowSeq.current += 1;
     stopBowed();
     setBow(null);
     setOpen(false);
   }, []);
 
   const fail = useCallback((reason: HandsFailure) => {
+    bowSeq.current += 1;
     stopBowed();
     setBow(null);
     setOpen(false);
@@ -53,13 +57,16 @@ export function useHands(soundOn: boolean) {
 
   /** 음 하나를 활로 켠다. 소리가 들리는 때를 알아낸 뒤 그 시각에 맞춰 손과 활을 보낸다 */
   const bowNote = async (note: SelectedNote, request?: BowRequest) => {
+    const seq = ++bowSeq.current;
     const { seconds, beats, stroke, due }: BowRequest = request ?? { seconds: SINGLE_NOTE_SECONDS * (slow ? 2 : 1), beats: 1 };
     const at = await playBowed(note.note, seconds * 0.97, soundOn, due);
-    if (handle.current) setBow(handle.current.play({ key: note.key, at, ms: seconds * 1000, beats, stroke }));
+    if (at === null || seq !== bowSeq.current || !handle.current) return;
+    setBow(handle.current.play({ key: note.key, at, ms: seconds * 1000, beats, stroke }));
   };
 
   /** 소리와 활을 멈춘다(왼손은 그 자리에 둔다) */
   const quiet = useCallback(() => {
+    bowSeq.current += 1;
     stopBowed();
     setBow(null);
     handle.current?.rest();

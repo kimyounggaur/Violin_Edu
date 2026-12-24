@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
-import { extname, join, normalize } from "node:path";
+import { extname, join, posix, resolve, sep } from "node:path";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -12,7 +12,10 @@ const TYPES: Record<string, string> = {
   ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
-  ".woff2": "font/woff2"
+  ".webp": "image/webp",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".bin": "application/octet-stream"
 };
 
 /**
@@ -30,10 +33,11 @@ export class FakeHost {
   constructor() {
     this.server = createServer((req, res) => {
       const url = new URL(req.url ?? "/", "http://x");
-      let path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
-      if (path.endsWith("/")) path += "index.html";
-      const file = join(this.root, path);
-      if (!file.startsWith(this.root) || !existsSync(file) || statSync(file).isDirectory()) {
+      let rel = posix.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.\/)+/, "").replace(/^\/+/, "");
+      if (rel === "" || rel.endsWith("/")) rel += "index.html";
+      const rootPrefix = this.root.endsWith(sep) ? this.root : `${this.root}${sep}`;
+      const file = resolve(this.root, rel);
+      if (!file.startsWith(rootPrefix) || !existsSync(file) || statSync(file).isDirectory()) {
         this.note(404, url.pathname);
         res.writeHead(404, { "Cache-Control": "no-store" });
         res.end("not found");

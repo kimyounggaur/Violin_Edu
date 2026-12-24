@@ -4,6 +4,8 @@ let synth: import("tone").FMSynth | null = null;
 let bowSynth: import("tone").MonoSynth | null = null;
 /** 마지막으로 예약한 활 소리의 시작(오디오 시각, 초). 뒤의 음이 이보다 앞에 예약되지 않게 한다 */
 let lastBowStart = 0;
+/** 활 소리 예약 세대 번호. 기다리는 동안 정지되거나 새 음이 요청되면 이전 예약을 버린다 */
+let bowGeneration = 0;
 
 /**
  * 소리 엔진(Tone.js)을 미리 불러 둔다. 첫 화면이 뜬 뒤 한가할 때 부른다.
@@ -91,12 +93,14 @@ function outputDelay(tone: typeof import("tone")) {
  * 돌려주는 값은 그 소리가 귀에 들리기 시작하는 때(performance.now 기준 ms)다. 손과 활이 이 시각에 맞춰 움직인다.
  * due(원래 내야 할 때)를 주면, 화면을 그리느라 늦게 불린 만큼 소리를 당겨 예약해서 박자가 흔들리지 않는다.
  */
-export async function playBowed(noteName: string, seconds: number, enabled: boolean, due?: number): Promise<number> {
+export async function playBowed(noteName: string, seconds: number, enabled: boolean, due?: number): Promise<number | null> {
+  const gen = ++bowGeneration;
   const lateness = () => (due === undefined ? 0 : Math.min(MAX_CATCH_UP_MS, Math.max(0, performance.now() - due)));
   if (!enabled) return performance.now() - lateness() + SILENT_LEAD_MS;
 
   try {
     const tone = await ensureTone();
+    if (gen !== bowGeneration) return null;
     bowSynth ??= new tone.MonoSynth({
       volume: -15,
       oscillator: { type: "sawtooth" },
@@ -109,6 +113,7 @@ export async function playBowed(noteName: string, seconds: number, enabled: bool
     bowSynth.triggerAttackRelease(noteName, seconds, start);
     return performance.now() + (start - tone.getContext().currentTime + outputDelay(tone)) * 1000;
   } catch (error) {
+    if (gen !== bowGeneration) return null;
     console.warn("Audio playback failed", error);
     return performance.now() - lateness() + SILENT_LEAD_MS;
   }
@@ -116,7 +121,17 @@ export async function playBowed(noteName: string, seconds: number, enabled: bool
 
 /** 이어지고 있는 활 소리를 바로 멈춘다 */
 export function stopBowed() {
-  bowSynth?.triggerRelease();
+  bowGeneration += 1;
+  if (!bowSynth || !toneModule) return;
+  const now = toneModule.getContext().currentTime;
+  if (bowSynth.envelope.getValueAtTime(now) <= 0) {
+    bowSynth.envelope.cancel(now);
+    bowSynth.filterEnvelope.cancel(now);
+    bowSynth.oscillator.stop(now);
+  } else {
+    bowSynth.triggerRelease(now);
+  }
+  lastBowStart = Math.max(lastBowStart, now);
 }
 
 export function vibrate(pattern: number | number[], enabled: boolean) {

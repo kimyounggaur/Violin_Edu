@@ -216,11 +216,13 @@ export class HandsMotion {
     if (this.reduced) {
       this.jump(this.uc, now, uc);
       this.jump(this.level, now, STRING_ORDER.indexOf(key[0] as StringId));
+      this.jump(this.lift, now, 4);
     } else {
       this.approach(now, now + ms, key[0] as StringId, uc, 4);
     }
     // 다음 음이 내림활이면 올림활 뒤처럼 이어지게
     this.stroke = { dir: -1, t0: now, t1: now, string: key[0] as StringId };
+    this.sampledAt = -Infinity;
   }
 
   /** 활 없이 왼손만 그 자리를 짚는다(퀴즈의 정답 보여 주기) */

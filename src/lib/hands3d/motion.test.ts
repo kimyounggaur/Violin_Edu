@@ -183,4 +183,13 @@ describe("연주 엔진", () => {
     expect(motion.status(300)).toMatchObject({ bowing: false, sounding: "E" });
     expect(STRING_ORDER[3]).toBe("E");
   });
+
+  it("움직임 줄이기 모드에서 neutral 뒤 prepare를 부르면 활 높이가 준비 높이(4mm)로 내려온다", () => {
+    motion.reduced = true;
+    motion.neutral(0);
+    expect(motion.status(0).lift).toBeGreaterThan(30);
+    motion.prepare(100, "A:0", 140, 420);
+    expect(motion.status(100).lift).toBe(4);
+    expect(motion.sample(100)).toBe(true);
+  });
 });

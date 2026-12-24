@@ -1,12 +1,13 @@
 import type { CSSProperties } from "react";
 import { markerText, type MarkerTextOptions } from "../../lib/markerText";
-import { FINGERS, getNote, STRINGS, type SelectedNote } from "../../lib/music/violinData";
+import { FINGERS, formatNoteAria, getNote, STRINGS, type SelectedNote } from "../../lib/music/violinData";
 
 interface NotePadProps extends MarkerTextOptions {
   selectedKey?: string;
   targetKey?: string;
   includeChromatic: boolean;
   leftHanded: boolean;
+  hideNoteAria?: boolean;
   onSelect: (note: SelectedNote) => void;
 }
 
@@ -14,7 +15,7 @@ interface NotePadProps extends MarkerTextOptions {
  * 3D 손을 보는 동안 자리를 누르는 작은 지판(휴대폰·세로 태블릿).
  * 큰 지판과 방향이 같다: 가로가 줄(G D A E), 세로가 손가락(위가 너트 쪽). 줄 사이 간격만 고르게 폈다.
  */
-export function NotePad({ selectedKey, targetKey, includeChromatic, leftHanded, onSelect, ...text }: NotePadProps) {
+export function NotePad({ selectedKey, targetKey, includeChromatic, leftHanded, hideNoteAria = false, onSelect, ...text }: NotePadProps) {
   const strings = leftHanded ? [...STRINGS].reverse() : STRINGS;
   const rows = FINGERS.filter((finger) => includeChromatic || !finger.isChromatic);
   return (
@@ -32,7 +33,8 @@ export function NotePad({ selectedKey, targetKey, includeChromatic, leftHanded, 
               <button
                 key={note.key}
                 type="button"
-                aria-label={note.aria}
+                data-finger={note.finger}
+                aria-label={formatNoteAria(note, text.accidental, hideNoteAria)}
                 className={[
                   "finger-marker",
                   selectedKey === note.key ? "is-active" : "",
