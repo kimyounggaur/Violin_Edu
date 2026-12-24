@@ -8,12 +8,13 @@
   --surface: #ffffff;
   --surface-soft: #f1f5f9;
   --ink: #2d2d2d;
-  --muted: #8a8275;
+  --muted: #635c52;
   --line: #e7e2da;
   --action: #2eaadc;
+  --action-ink: #0a6c94;
   --ebony: #241e18;
-  --danger: #dc2626;
-  --success: #16a34a;
+  --danger: #b91c1c;
+  --success: #166534;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
 }
 
@@ -23,10 +24,13 @@
   --surface: #1b1b1f;
   --surface-soft: #25252c;
   --ink: #f3f3f3;
-  --muted: #9a958c;
+  --muted: #a8a398;
   --line: #35343b;
   --action: #5bc2ec;
+  --action-ink: #5bc2ec;
   --ebony: #15110d;
+  --danger: #fca5a5;
+  --success: #86efac;
 }
 
 * {
@@ -602,6 +606,11 @@ input:focus-visible {
   color: white;
 }
 
+.finger-marker[data-finger="2"],
+.finger-marker[data-finger="3"] {
+  color: #10151c;
+}
+
 .finger-marker::before {
   position: absolute;
   width: 34px;
@@ -741,8 +750,8 @@ input:focus-visible {
 
 .primary-button {
   border: 0;
-  background: var(--action);
-  color: white;
+  background: #0a6c94;
+  color: #ffffff;
 }
 
 .secondary-button {
@@ -776,7 +785,7 @@ input:focus-visible {
 .sheet-tabs button[aria-selected="true"] {
   border-color: color-mix(in srgb, var(--action) 70%, var(--line));
   background: color-mix(in srgb, var(--action) 16%, var(--surface));
-  color: var(--action);
+  color: var(--action-ink);
   font-weight: 900;
 }
 
@@ -914,7 +923,7 @@ input:focus-visible {
 
 .bottom-tabs button.is-selected {
   background: color-mix(in srgb, var(--action) 14%, var(--surface));
-  color: var(--action);
+  color: var(--action-ink);
 }
 
 .sheet-backdrop,

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { HelpCircle, Settings, SlidersHorizontal, XCircle } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import violinBow from "../assets/help/violin-bow.png";
 import violinMute from "../assets/help/violin-mute.png";
 import violinParts from "../assets/help/violin-parts.png";
@@ -10,6 +11,18 @@ import violinTuningRange from "../assets/help/violin-tuning-range.png";
 import type { DisplayOptions } from "../lib/music/violinData";
 
 export type SheetView = "view" | "help" | "settings";
+
+const SHEET_TABS: ReadonlyArray<readonly [SheetView, string]> = [
+  ["view", "보기"],
+  ["help", "도움말"],
+  ["settings", "설정"]
+];
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focusables(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest("[inert], [hidden]") && getComputedStyle(el).visibility !== "hidden");
+}
 
 // 진동을 지원하지 않는 브라우저(예: 아이폰 Safari)에서는 햅틱 설정을 숨긴다
 const CAN_VIBRATE = typeof navigator !== "undefined" && "vibrate" in navigator;
@@ -63,23 +76,76 @@ export function OptionSheet({
   onPatchOptions: (patch: Partial<DisplayOptions>) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
-  // 열리면 닫기 버튼으로 초점을 옮기고 Esc로 닫는다. 닫히면 연 버튼으로 초점을 돌려준다(B6).
+  // 열리면 뒤쪽 앱을 비활성화하고 닫기 버튼으로 초점을 옮기며 Esc로 닫는다. 닫히면 연 버튼으로 초점을 돌려준다(B6).
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
+    const app = document.getElementById("root");
+    app?.setAttribute("inert", "");
+    app?.setAttribute("aria-hidden", "true");
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
+      app?.removeAttribute("inert");
+      app?.removeAttribute("aria-hidden");
       opener?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
-  return (
+  const onSheetKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+    const root = sheetRef.current;
+    if (!root) return;
+    const items = focusables(root);
+    if (items.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    const outside = !active || !root.contains(active);
+    if (event.shiftKey && (active === first || active === root || outside)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || outside)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = SHEET_TABS.length - 1;
+    const next =
+      event.key === "ArrowRight"
+        ? index === last
+          ? 0
+          : index + 1
+        : event.key === "ArrowLeft"
+          ? index === 0
+            ? last
+            : index - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    onViewChange(SHEET_TABS[next][0]);
+    tabRefs.current[next]?.focus();
+  };
+
+  const content = (
     <AnimatePresence>
       {open && (
         <motion.div
@@ -92,6 +158,7 @@ export function OptionSheet({
           }}
         >
           <motion.section
+            ref={sheetRef}
             className="bottom-sheet"
             role="dialog"
             aria-modal="true"
@@ -100,15 +167,25 @@ export function OptionSheet({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
+            onKeyDown={onSheetKeyDown}
           >
             <div className="sheet-header">
               <div className="sheet-tabs" role="tablist" aria-label="시트 보기">
-                {[
-                  ["view", "보기"],
-                  ["help", "도움말"],
-                  ["settings", "설정"]
-                ].map(([id, label]) => (
-                  <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => onViewChange(id as SheetView)}>
+                {SHEET_TABS.map(([id, label], index) => (
+                  <button
+                    key={id}
+                    ref={(el) => {
+                      tabRefs.current[index] = el;
+                    }}
+                    id={`sheet-tab-${id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === id}
+                    aria-controls="sheet-tabpanel"
+                    tabIndex={view === id ? 0 : -1}
+                    onClick={() => onViewChange(id)}
+                    onKeyDown={(event) => onTabKeyDown(event, index)}
+                  >
                     {label}
                   </button>
                 ))}
@@ -117,14 +194,18 @@ export function OptionSheet({
                 <XCircle size={20} />
               </button>
             </div>
-            {view === "view" && <ViewOptions options={options} onPatchOptions={onPatchOptions} />}
-            {view === "help" && <HelpPanel />}
-            {view === "settings" && <SettingsPanel options={options} onPatchOptions={onPatchOptions} />}
+            <div id="sheet-tabpanel" role="tabpanel" aria-labelledby={`sheet-tab-${view}`}>
+              {view === "view" && <ViewOptions options={options} onPatchOptions={onPatchOptions} />}
+              {view === "help" && <HelpPanel />}
+              {view === "settings" && <SettingsPanel options={options} onPatchOptions={onPatchOptions} />}
+            </div>
           </motion.section>
         </motion.div>
       )}
     </AnimatePresence>
   );
+
+  return typeof document === "undefined" ? content : createPortal(content, document.body);
 }
 
 function ToggleRow({

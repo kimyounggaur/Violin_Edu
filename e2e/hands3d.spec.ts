@@ -16,16 +16,6 @@ async function played(app: AppDriver, t0: number) {
   return notes.filter((note, i) => i === 0 || note.freq !== notes[i - 1].freq || note.t - notes[i - 1].t > 200).map(({ t, freq, at }) => ({ t, at, freq: Math.round(freq) }));
 }
 
-/** 화면 오류를 직접 모은다(app.errors 는 시험이 끝난 뒤에야 채워진다) */
-function collectErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  return errors;
-}
-
 async function openHands(app: AppDriver) {
   await app.open();
   await toggle(app.page).click();
@@ -68,7 +58,6 @@ const difference = (a: { small: number[] }, b: { small: number[] }) => a.small.r
 
 test.describe("3D 양손", () => {
   test("켜면 두 손과 악기가 그려지고, 끄면 지판으로 돌아온다", async ({ app, page }) => {
-    const errors = collectErrors(page);
     await openHands(app);
     const { skin, wood } = await picture(page);
     expect(skin, "살색 점의 비율(%)").toBeGreaterThan(3);
@@ -80,7 +69,7 @@ test.describe("3D 양손", () => {
     await expect(stage(page)).toHaveCount(0);
     await expect(app.markers()).toHaveCount(20);
     await expect(page.getByLabel("선택한 음")).toBeVisible();
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 
   test("시점 단추와 자리 단추는 손가락으로 누를 만한 크기이고, 단추 줄이 두 줄로 접히지 않는다", async ({ app, page }) => {
@@ -130,6 +119,8 @@ test.describe("3D 양손: 넓은 화면", () => {
 
   test("무대를 끌어 돌린 뒤 같은 시점 버튼을 다시 누르면 처음 각도로 돌아온다", async ({ app, page }) => {
     await openHands(app);
+    // 첫 준비 동작(prepare, 420ms)이 끝난 뒤의 모습을 기준으로 삼는다
+    await page.waitForTimeout(600);
     const start = await picture(page);
     const box = (await page.locator(".hands-viewport").boundingBox())!;
     const [x, y] = [box.x + box.width * 0.35, box.y + box.height * 0.6];
@@ -152,7 +143,6 @@ test.describe("3D 양손: 연주", () => {
   });
 
   test("작은 지판을 누르면 그 음이 나고, 왼손이 그 자리를 짚고, 활이 움직인다", async ({ app, page }) => {
-    const errors = collectErrors(page);
     await openHands(app);
     await warmSound(app);
     await expect(caption(page)).toContainText("내림활");
@@ -170,7 +160,7 @@ test.describe("3D 양손: 연주", () => {
     await app.tapCentre("A현 3번 손가락");
     await expect(caption(page)).toContainText("내림활");
     await expect.poll(() => pressed(page)).toBe("3");
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 
   test("연습곡: 악보대로 활이 번갈아 가고, 다른 탭으로 옮기면 멈춘다", async ({ app, page }) => {

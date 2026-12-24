@@ -33,15 +33,13 @@ export type AudioNote = { t: number; freq: number; at: number };
 
 export const test = base.extend<{ app: AppDriver }>({
   app: async ({ page }, use, testInfo) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(String(e)));
+    const driver = new AppDriver(page, testInfo.project.name);
+    page.on("pageerror", (e) => driver.errors.push(String(e)));
     page.on("console", (m) => {
-      if (m.type() === "error") errors.push(m.text());
+      if (m.type() === "error") driver.errors.push(m.text());
     });
     await page.addInitScript(AUDIO_HOOK);
-    const driver = new AppDriver(page, testInfo.project.name);
     await use(driver);
-    driver.errors = errors;
   }
 });
 

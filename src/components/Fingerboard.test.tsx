@@ -23,4 +23,12 @@ describe("Fingerboard", () => {
     expect(screen.getAllByRole("button", { name: /현/ })).toHaveLength(32);
     expect(screen.getByRole("button", { name: /A현 L1번 손가락/ })).toBeInTheDocument();
   });
+
+  it("uses flat notation in aria-label and exposes data-finger on markers", () => {
+    render(<Fingerboard selectedKey="A:2" includeChromatic={false} accidental="flat" onSelect={vi.fn()} />);
+
+    const marker = screen.getByRole("button", { name: "A현 2번 손가락, 레♭ Db5" });
+    expect(marker).toHaveAttribute("data-finger", "2");
+    expect(screen.getByRole("button", { name: "A현 개방현, 라 A4" })).toHaveAttribute("data-finger", "0");
+  });
 });

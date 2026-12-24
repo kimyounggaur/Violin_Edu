@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   FINGERS,
   STRINGS,
+  formatNoteAria,
   getAllNotes,
   getNote,
   midiToFreq,
@@ -52,5 +53,13 @@ describe("violinData", () => {
     expect(midiToName(60)).toBe("C4");
     expect(midiToSolfege(60)).toBe("도");
     expect(midiToFreq(69)).toBe(440);
+  });
+
+  it("formats aria-label for sharp, flat, and hidden pitch modes", () => {
+    const note = getNote("A", "2");
+    expect(formatNoteAria(note, "sharp")).toBe("A현 2번 손가락, 도# C#5");
+    expect(formatNoteAria(note, "flat")).toBe("A현 2번 손가락, 레♭ Db5");
+    expect(formatNoteAria(note, "flat", true)).toBe("A현 2번 손가락");
+    expect(formatNoteAria(getNote("A", "0"), "sharp", true)).toBe("A현 개방현");
   });
 });

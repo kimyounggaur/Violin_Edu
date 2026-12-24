@@ -1,6 +1,7 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { BookOpen, CheckCircle2, ChevronUp, Music2, Settings, Sparkles, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { Fingerboard } from "./components/Fingerboard";
 import type { Feedback } from "./components/FeedbackLine";
 import { HandsCaption } from "./components/hands3d/HandsCaption";
@@ -55,6 +56,9 @@ export default function App() {
     startQuiz("easy", createQuizQuestion("easy", { accidental: options.accidental, includeChromatic: options.includeChromatic }))
   );
   const [updateReady, setUpdateReady] = useState(false);
+  const modeTabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onboardingStartRef = useRef<HTMLButtonElement>(null);
+  const onboardingRef = useRef<HTMLElement>(null);
   // 넓은 화면이면 학습 안내를 오른쪽 패널에, 좁은 화면(휴대폰·세로 태블릿)이면 지판 위 고정 띠에 둔다(C1)
   const isWide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const hands = useHands(options.soundOn);
@@ -147,6 +151,70 @@ export default function App() {
     setShowOnboarding(false);
   }
 
+  useEffect(() => {
+    if (!showOnboarding) return;
+    const app = document.getElementById("root");
+    app?.setAttribute("inert", "");
+    app?.setAttribute("aria-hidden", "true");
+    onboardingStartRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        markOnboardingSeen();
+        setShowOnboarding(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      app?.removeAttribute("inert");
+      app?.removeAttribute("aria-hidden");
+    };
+  }, [showOnboarding]);
+
+  const onModeTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = MODES.length - 1;
+    const next =
+      event.key === "ArrowRight"
+        ? index === last
+          ? 0
+          : index + 1
+        : event.key === "ArrowLeft"
+          ? index === 0
+            ? last
+            : index - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    setMode(MODES[next].id);
+    setFeedback(null);
+    modeTabRefs.current[next]?.focus();
+  };
+
+  const onOnboardingKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+    const root = onboardingRef.current;
+    if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])")];
+    if (items.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !active || !root.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !active || !root.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   function modeTitle() {
     if (mode === "solfege") return "계이름을 따라 눌러요";
     if (mode === "quiz") return "소리와 이름을 맞혀요";
@@ -155,6 +223,7 @@ export default function App() {
   }
 
   function handleSelect(note: SelectedNote) {
+    if (mode === "quiz" && (quiz.phase !== "asking" || quiz.question.kind === "nameByPos")) return;
     demoPlayer.stop();
     setSelected(note);
     setFeedback(null);
@@ -230,7 +299,7 @@ export default function App() {
     const timer = window.setTimeout(
       () => {
         setRevealKey(target);
-        hands.setBow(null);
+        hands.quiet();
         hands.handle.current?.point(target);
       },
       quiz.last?.answeredKey ? 700 : 0
@@ -324,19 +393,57 @@ export default function App() {
   const handsNote = hands.open && <p className="hands-note-line">손 모양과 움직임은 계산으로 만들었어요. 바른 자세는 선생님과 함께 확인해 주세요.</p>;
   const stageInHero = hands.open && !isWide;
   const stageClass = `has-stage in-${mode}`;
+  const hideQuizLabels = mode === "quiz" && quiz.phase === "asking";
   const boardProps = {
-    selectedKey: selected.key,
+    selectedKey: quizResting ? undefined : selected.key,
     targetKey,
     includeChromatic: options.includeChromatic,
     leftHanded: options.leftHanded,
     showFinger: options.showFinger,
-    showNoteName: options.showNoteName,
-    showSolfege: options.showSolfege,
+    showNoteName: hideQuizLabels ? false : options.showNoteName,
+    showSolfege: hideQuizLabels ? false : options.showSolfege,
     accidental: options.accidental,
+    hideNoteAria: hideQuizLabels,
     onSelect: handleSelect
   };
 
+  const onboardingModal = (
+    <AnimatePresence>
+      {showOnboarding && (
+        <motion.div
+          className="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) finishOnboarding();
+          }}
+        >
+          <motion.section
+            ref={onboardingRef}
+            className="onboarding"
+            role="dialog"
+            aria-modal="true"
+            aria-label="첫 사용 안내"
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            onKeyDown={onOnboardingKeyDown}
+          >
+            <Sparkles size={28} />
+            <h2>지판을 탭하면 소리와 계이름이 바로 나와요</h2>
+            <p>먼저 A현의 동그라미를 눌러보세요. 바이올린은 프렛이 없어서 표시 위치는 가이드이고, 실제 연주는 귀로 조금씩 맞춥니다.</p>
+            <button ref={onboardingStartRef} type="button" className="primary-button" onClick={finishOnboarding}>
+              시작하기
+            </button>
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className="app-shell">
       <header className="topbar" role="banner">
         <div className="brand">
@@ -366,8 +473,8 @@ export default function App() {
         <div className={`hero-column ${stageInHero ? stageClass : ""}`}>
           {mode === "explore" || isWide ? (
             // 좁은 화면에서 3D 손을 보는 동안은 같은 내용이 무대 위에 적혀 있다
-            !stageInHero && (
-              <SelectedNoteCard note={selected} accidental={options.accidental} onReplay={() => void (quizAsking ? playSoundOnly(selected) : playNote(selected))} />
+            !stageInHero && mode !== "quiz" && (
+              <SelectedNoteCard note={selected} accidental={options.accidental} onReplay={() => void playNote(selected)} />
             )
           ) : (
             <section className="task-banner" aria-label="지금 할 일" aria-live="polite">
@@ -414,19 +521,24 @@ export default function App() {
       )}
 
       <nav className="bottom-tabs" role="tablist" aria-label="학습 모드">
-        {MODES.map(({ id, label, icon: Icon }) => (
+        {MODES.map(({ id, label, icon: Icon }, index) => (
           <button
             key={id}
+            ref={(el) => {
+              modeTabRefs.current[index] = el;
+            }}
             id={`mode-tab-${id}`}
             type="button"
             role="tab"
             aria-selected={mode === id}
             aria-controls="mode-panel"
+            tabIndex={mode === id ? 0 : -1}
             className={mode === id ? "is-selected" : ""}
             onClick={() => {
               setMode(id);
               setFeedback(null);
             }}
+            onKeyDown={(event) => onModeTabKeyDown(event, index)}
           >
             <Icon size={18} />
             <span>{label}</span>
@@ -453,28 +565,8 @@ export default function App() {
         onPatchOptions={patchOptions}
       />
 
-      <AnimatePresence>
-        {showOnboarding && (
-          <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.section
-              className="onboarding"
-              role="dialog"
-              aria-modal="true"
-              aria-label="첫 사용 안내"
-              initial={{ y: 24, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 24, opacity: 0 }}
-            >
-              <Sparkles size={28} />
-              <h2>지판을 탭하면 소리와 계이름이 바로 나와요</h2>
-              <p>먼저 A현의 동그라미를 눌러보세요. 바이올린은 프렛이 없어서 표시 위치는 가이드이고, 실제 연주는 귀로 조금씩 맞춥니다.</p>
-              <button type="button" className="primary-button" onClick={finishOnboarding}>
-                시작하기
-              </button>
-            </motion.section>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {typeof document === "undefined" ? onboardingModal : createPortal(onboardingModal, document.body)}
     </div>
+    </MotionConfig>
   );
 }

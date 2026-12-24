@@ -5,6 +5,7 @@ import { markerText } from "../lib/markerText";
 import {
   FINGER_COLORS,
   STRINGS,
+  formatNoteAria,
   type StringId,
   getAllNotes,
   type AccidentalMode,
@@ -20,6 +21,7 @@ interface FingerboardProps {
   showNoteName?: boolean;
   showFinger?: boolean;
   accidental?: AccidentalMode;
+  hideNoteAria?: boolean;
   onSelect: (note: SelectedNote) => void;
 }
 
@@ -79,6 +81,7 @@ export function Fingerboard({
   showNoteName = false,
   showSolfege = false,
   accidental = "sharp",
+  hideNoteAria = false,
   onSelect
 }: FingerboardProps) {
   const strings = leftHanded ? [...STRINGS].reverse() : STRINGS;
@@ -186,7 +189,8 @@ export function Fingerboard({
             <motion.button
               key={note.key}
               type="button"
-              aria-label={note.aria}
+              data-finger={note.finger}
+              aria-label={formatNoteAria(note, accidental, hideNoteAria)}
               className={[
                 "finger-marker",
                 active ? "is-active" : "",
@@ -205,7 +209,10 @@ export function Fingerboard({
                 scale: target ? [1, 1.06, 1] : 1,
                 boxShadow: active ? `0 0 0 6px ${note.color}2A` : target ? `0 0 0 7px ${note.color}24` : "none"
               }}
-              transition={{ type: "spring", stiffness: 400, damping: 20 }}
+              transition={{
+                scale: target ? { duration: 0.45, ease: "easeInOut" } : { type: "spring", stiffness: 400, damping: 20 },
+                boxShadow: { type: "spring", stiffness: 400, damping: 20 }
+              }}
             >
               <span>{markerText(note, { showFinger, showNoteName, showSolfege, accidental })}</span>
             </motion.button>

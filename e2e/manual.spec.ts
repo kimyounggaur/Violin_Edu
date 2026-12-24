@@ -4,7 +4,6 @@ import { expect, test } from "./support/app";
 import { FakeHost, makeVariant } from "./support/static-server";
 
 // 온라인 매뉴얼: 상단 헤더 버튼, 열고 닫기, 14개 장과 삽화 89장, 주소 이동, 오프라인.
-// ※ support/app.ts 의 app.errors 는 시험이 읽을 수 없는 상태라(아래 collectErrors 참고) 이 파일은 오류를 직접 모은다.
 
 const CHAPTER_IDS = ["start", "board", "fingers", "map", "notes", "explore", "solfege", "quiz", "song", "hands", "options", "sound", "basics", "help"];
 const TOTAL_FIGURES = 89;
@@ -14,15 +13,6 @@ const trigger = (page: Page) => page.getByRole("button", { name: "온라인 매�
 const dialog = (page: Page) => page.getByRole("dialog", { name: "온라인 매뉴얼" });
 const toc = (page: Page) => page.getByRole("navigation", { name: "매뉴얼 차례" });
 const hashOf = (page: Page) => new URL(page.url()).hash;
-
-function collectErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  return errors;
-}
 
 /** 첫 사용 안내를 이미 본 것으로 두고(주소로 바로 열 때 안내 창이 겹치지 않게) 앱을 연다. */
 async function openApp(page: Page, path = "/", settings?: Record<string, unknown>) {
@@ -89,7 +79,6 @@ async function inspectChapter(page: Page) {
 
 test.describe("매뉴얼 버튼(상단 헤더)", () => {
   test("머리줄 맨 앞에 있고 44px 이상이며, 다른 것과 겹치지 않고 화면을 넘치지 않는다", async ({ app, page }) => {
-    const errors = collectErrors(page);
     await app.open();
     const button = trigger(page);
     await expect(button).toBeVisible();
@@ -133,7 +122,7 @@ test.describe("매뉴얼 버튼(상단 헤더)", () => {
         expect(b.h, `${b.label} 높이`).toBeGreaterThanOrEqual(43.5);
       }
     }
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 
   test("320px 화면에서도 머리줄이 겹치거나 잘리지 않는다", async ({ app, page }, testInfo) => {
@@ -159,7 +148,6 @@ test.describe("매뉴얼 버튼(상단 헤더)", () => {
 
 test.describe("열기·닫기", () => {
   test("버튼으로 열고 Esc로 닫는다: 포커스·주소·뒤쪽 앱 비활성", async ({ app, page }) => {
-    const errors = collectErrors(page);
     await app.open();
     await trigger(page).click();
     await expect(dialog(page)).toBeVisible();
@@ -175,7 +163,7 @@ test.describe("열기·닫기", () => {
     await expect.poll(() => hashOf(page)).toBe("");
     await expect(page.locator("#root")).not.toHaveAttribute("inert");
     await expect(page.locator("html")).not.toHaveClass(/manual-open/);
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 
   test("닫기 버튼으로도 닫히고, 다시 열면 읽던 장으로 열린다", async ({ app, page }) => {
@@ -289,7 +277,6 @@ test.describe("차례와 그림 찾아보기", () => {
 test.describe("14개 장과 삽화 89장", () => {
   test("다음 장 버튼으로 끝까지 읽어 가며 모든 그림이 제대로 놓인다", async ({ app, page }) => {
     test.setTimeout(120_000);
-    const errors = collectErrors(page);
     await app.open();
     await trigger(page).click();
     let total = 0;
@@ -308,12 +295,11 @@ test.describe("14개 장과 삽화 89장", () => {
     await expect(page.getByRole("link", { name: /다음 장/ })).toHaveCount(0);
     await page.getByRole("button", { name: /앱으로 돌아가기/ }).click();
     await expect(dialog(page)).toHaveCount(0);
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 
-  test("다크 모드에서도 모든 장의 그림이 제대로 놓인다", async ({ page }) => {
+  test("다크 모드에서도 모든 장의 그림이 제대로 놓인다", async ({ app, page }) => {
     test.setTimeout(120_000);
-    const errors = collectErrors(page);
     await openApp(page, "/#manual/start", { darkMode: true });
     await expect(page.locator("html")).toHaveClass(/dark/);
     for (const id of CHAPTER_IDS) {
@@ -325,20 +311,19 @@ test.describe("14개 장과 삽화 89장", () => {
       const { out } = await inspectChapter(page);
       expect(out, `${id}(다크)`).toEqual([]);
     }
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 });
 
 test.describe("주소로 바로 열기", () => {
-  test("/#manual/<장>은 그 장을 연다", async ({ page }) => {
-    const errors = collectErrors(page);
+  test("/#manual/<장>은 그 장을 연다", async ({ app, page }) => {
     await openApp(page, "/#manual/quiz");
     await expect(dialog(page)).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "퀴즈 모드" })).toBeFocused();
     await page.getByRole("button", { name: "매뉴얼 닫기" }).click();
     await expect(dialog(page)).toHaveCount(0);
     expect(hashOf(page)).toBe("");
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 
   test("/#manual/<장>/<그림>은 그 그림으로 가서 강조한다", async ({ page }) => {
@@ -431,14 +416,13 @@ test.describe("배포·오프라인", () => {
   });
 
   test("파일 이름이 바뀐 새 배포에서도 매뉴얼이 열린다", async ({ app, page }) => {
-    const errors = collectErrors(page);
     host!.deploy(makeVariant("dist", "M1"));
     await app.open(base);
     await expect(page.locator(".brand strong")).toHaveText("운지 마스터 M1");
     await trigger(page).click();
     await expect(dialog(page)).toBeVisible();
     await expect(page.locator("figure.mf-fig").first()).toBeVisible();
-    expect(errors).toEqual([]);
+    expect(app.errors).toEqual([]);
   });
 
   test("매뉴얼 본문은 처음 받는 주 파일이 아니라 따로 받는 파일에 들어 있다", async () => {

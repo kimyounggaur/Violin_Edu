@@ -62,14 +62,14 @@ export function useManualRoute() {
     if (id) lastChapterId = id;
     const alreadyOpen = parseManualHash(window.location.hash).open;
     const hash = manualHash(id, figureId);
-    if (alreadyOpen) window.history.replaceState({ manual: true }, "", urlFor(hash));
+    if (alreadyOpen) window.history.replaceState(window.history.state, "", urlFor(hash));
     else window.history.pushState({ manual: true }, "", urlFor(hash));
     setRoute({ open: true, chapterId: id ?? null, figureId: figureId ?? null });
   }, []);
 
   const goTo = useCallback((chapterId: string, figureId?: string | null) => {
     lastChapterId = chapterId;
-    window.history.replaceState({ manual: true }, "", urlFor(manualHash(chapterId, figureId)));
+    window.history.replaceState(window.history.state, "", urlFor(manualHash(chapterId, figureId)));
     setRoute({ open: true, chapterId, figureId: figureId ?? null });
   }, []);
 

@@ -82,7 +82,7 @@
   border: 1.5px solid var(--finger-color);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.9);
-  color: var(--finger-color);
+  color: #10151c;
   font-size: 10.5px;
   font-style: normal;
   font-weight: 900;
@@ -109,6 +109,12 @@
   border-color: #fff;
   background: var(--finger-color);
   color: #fff;
+}
+
+.hands-badges[data-pressed="2"] i[data-finger="2"],
+.hands-badges[data-pressed="3"] i:is([data-finger="2"], [data-finger="3"]),
+.hands-badges[data-pressed="4"] i:is([data-finger="2"], [data-finger="3"]) {
+  color: #10151c;
 }
 
 .hands-caption {

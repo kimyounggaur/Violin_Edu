@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import type { AppMode } from "../../lib/music/violinData";
+import { checkForUpdate } from "../../lib/pwa";
 import type { ManualAction } from "./content";
 
 /** 매뉴얼 본체(본문·삽화 80장)는 처음 열 때 따로 내려받는다. 앱의 첫 화면에는 영향이 없다. */
@@ -26,19 +27,16 @@ class LoadBoundary extends Component<{ onRetry: () => void; onClose: () => void;
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  componentDidCatch(error: unknown) {
+    console.warn("매뉴얼을 열지 못했습니다", error);
+    checkForUpdate();
+  }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
       <div className="manual-notice is-error" role="alert">
         <span>매뉴얼을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</span>
-        <button
-          type="button"
-          className="primary-button"
-          onClick={() => {
-            this.setState({ failed: false });
-            this.props.onRetry();
-          }}
-        >
+        <button type="button" className="primary-button" onClick={this.props.onRetry}>
           다시 시도
         </button>
         <button type="button" className="secondary-button" onClick={this.props.onClose}>
@@ -54,8 +52,13 @@ export function ManualHost({ open, chapterId, figureId, mode, onClose, onNavigat
   // 실패한 뒤 다시 시도할 때는 새 lazy 컴포넌트가 필요하다(React는 실패한 결과를 기억한다)
   const Dialog = useMemo(() => lazy(importDialog), [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
+  const retry = () => setAttempt((count) => count + 1);
+  const closeAfterError = () => {
+    setAttempt((count) => count + 1);
+    onClose();
+  };
   return (
-    <LoadBoundary onRetry={() => setAttempt((count) => count + 1)} onClose={onClose}>
+    <LoadBoundary key={attempt} onRetry={retry} onClose={closeAfterError}>
       <Suspense
         fallback={
           <div className="manual-notice" role="status">
