@@ -20,6 +20,13 @@ export function useScorePlayer(notes: readonly SongNote[], bpm: number, hands: R
       hands.setBow(null);
       hands.handle.current?.prepare(noteFromSongItem(notes[0]).key, strokes[0].from, ms - 60);
     },
-    onNote: (item, index, due) => onPlay(noteFromSongItem(item), { seconds: (item[3] * 60) / bpm, beats: item[3], stroke: strokes[index], due })
+    onNote: (item, index, due, next) =>
+      onPlay(noteFromSongItem(item), {
+        seconds: (item[3] * 60) / bpm,
+        beats: item[3],
+        stroke: strokes[index],
+        due,
+        next: next && { key: noteFromSongItem(next).key, seconds: (next[3] * 60) / bpm }
+      })
   });
 }

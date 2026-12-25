@@ -65,6 +65,16 @@ describe("useSongPlayer", () => {
     expect(hook.result.current.index).toBe(NOTES.length - 1);
   });
 
+  it("tells each note what follows by itself, but not when stepping", () => {
+    const following: Array<string | undefined> = [];
+    const hook = renderHook(() => useSongPlayer({ notes: NOTES, beatsOf: () => 1, bpm: 90, onNote: (_, __, ___, next) => following.push(next) }));
+    act(() => hook.result.current.play());
+    act(() => vi.advanceTimersByTime(BEAT_90 * NOTES.length + 10));
+    expect(following).toEqual(["b", "c", "d", "e", "f", undefined]);
+    act(() => hook.result.current.stepOnce());
+    expect(following[6]).toBeUndefined();
+  });
+
   it("step plays the next note and stops playback", () => {
     const { hook, played } = setup();
     act(() => hook.result.current.play());
