@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { manualHash, parseManualHash, useManualRoute } from "./useManualRoute";
 
 describe("parseManualHash / manualHash", () => {
@@ -103,5 +103,45 @@ describe("useManualRoute", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(result.current.open).toBe(false);
+  });
+
+  it("주소로 바로 들어온 뒤 장을 옮겨도 닫을 때 history.back을 호출하지 않고 #manual만 지운다", () => {
+    window.history.replaceState(null, "", "/#manual/quiz");
+    const back = vi.spyOn(window.history, "back");
+    const { result } = renderHook(() => useManualRoute());
+    act(() => result.current.goTo("song"));
+    expect(window.location.hash).toBe("#manual/song");
+    expect(window.history.state).toBeNull();
+    act(() => result.current.closeManual());
+    expect(back).not.toHaveBeenCalled();
+    expect(result.current.open).toBe(false);
+    expect(window.location.hash).toBe("");
+    back.mockRestore();
+  });
+
+  it("#manual 주소로 바로 들어와 1장으로 보정된 뒤에도 닫을 때 history.back을 호출하지 않는다", () => {
+    window.history.replaceState(null, "", "/#manual");
+    const back = vi.spyOn(window.history, "back");
+    const { result } = renderHook(() => useManualRoute());
+    act(() => result.current.goTo("start", null));
+    expect(window.location.hash).toBe("#manual/start");
+    expect(window.history.state).toBeNull();
+    act(() => result.current.closeManual());
+    expect(back).not.toHaveBeenCalled();
+    expect(result.current.open).toBe(false);
+    expect(window.location.hash).toBe("");
+    back.mockRestore();
+  });
+
+  it("버튼으로 연 뒤 장을 옮겨도 기록 표시가 유지되어 닫을 때 history.back을 호출한다", () => {
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    const { result } = renderHook(() => useManualRoute());
+    act(() => result.current.openManual("start"));
+    act(() => result.current.goTo("song"));
+    expect(window.history.state).toEqual({ manual: true });
+    act(() => result.current.closeManual());
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(result.current.open).toBe(false);
+    back.mockRestore();
   });
 });

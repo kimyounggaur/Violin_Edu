@@ -251,6 +251,7 @@ export class HandsMotion {
     if (this.reduced) {
       this.jump(this.uc, now, uc);
       this.jump(this.level, now, levelOf(key));
+      this.jump(this.lift, now, 4);
     } else {
       const far = Math.abs(this.level.cut(now) - levelOf(key)) > 1.5;
       this.level.then(now, now + ms, levelOf(key));
@@ -259,6 +260,7 @@ export class HandsMotion {
     }
     // 다음 음이 내림활이면 올림활 뒤처럼 이어지게
     this.stroke = { dir: -1, t0: now, t1: now, string: key[0] as StringId };
+    this.sampledAt = -Infinity;
   }
 
   /** 활 없이 왼손만 그 자리를 짚는다(퀴즈의 정답 보여 주기) */

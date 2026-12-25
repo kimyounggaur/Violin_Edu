@@ -247,10 +247,23 @@ export class HandsScene {
   private fly: { from: Frame; to: Frame; start: number } | null = null;
   private touched = false;
   private dirty = true;
+  private contextLost = false;
+  private disposed = false;
   private settleUntil = 0;
   private stringState = "";
   private readonly followed = new Vector3();
   private readonly tmp = new Vector3();
+  private readonly onContextLost = (event: Event) => {
+    if (this.disposed) return;
+    event.preventDefault();
+    this.contextLost = true;
+  };
+  private readonly onContextRestored = () => {
+    if (this.disposed) return;
+    this.contextLost = false;
+    this.dirty = true;
+    this.onInteract();
+  };
 
   constructor(
     private readonly asset: HandsAsset,
@@ -297,10 +310,8 @@ export class HandsScene {
     // 그냥 바퀴를 굴리면 화면이 넘어가고, Ctrl(⌘)을 누르거나 두 손가락으로 벌리면 확대된다
     this.canvas.addEventListener("wheel", (event) => (this.controls.enableZoom = event.ctrlKey || event.metaKey), { capture: true });
     this.canvas.addEventListener("pointerdown", () => (this.controls.enableZoom = true), { capture: true });
-    this.canvas.addEventListener("webglcontextrestored", () => {
-      this.dirty = true;
-      this.onInteract();
-    });
+    this.canvas.addEventListener("webglcontextlost", this.onContextLost);
+    this.canvas.addEventListener("webglcontextrestored", this.onContextRestored);
     this.motion.sample(0);
     this.place();
   }
@@ -531,7 +542,7 @@ export class HandsScene {
   }
 
   private fitInset() {
-    if (!this.inset) return;
+    if (!this.inset || this.inset.width < 2 || this.inset.height < 2) return;
     const aspect = this.inset.width / this.inset.height;
     const frame = this.insetFrame(aspect);
     this.insetCamera.up.copy(frame.up);
@@ -604,6 +615,7 @@ export class HandsScene {
 
   /** 한 장 그린다. 앞으로도 그릴 것이 남아 있으면 true */
   frame(now: number) {
+    if (this.contextLost) return false;
     const moving = this.motion.sample(now);
     if (moving) this.place();
     const status = this.motion.status(now);
@@ -626,7 +638,7 @@ export class HandsScene {
 
   /** 바뀐 것이 있으면 지금 바로 그린다. 크기나 화질을 바꾸면 캔버스가 비워지므로 그 자리에서 불러야 한다(빈 화면이 한 장 보인다) */
   refresh() {
-    if (!this.dirty) return;
+    if (!this.dirty || this.contextLost) return;
     this.dirty = false;
     this.draw();
   }
@@ -652,7 +664,7 @@ export class HandsScene {
     this.renderer.setViewport(0, 0, width, height);
     this.renderer.setScissor(0, 0, width, height);
     this.renderer.render(this.scene, this.camera);
-    if (this.inset) {
+    if (this.inset && this.inset.width >= 2 && this.inset.height >= 2) {
       const { x, y, width: w, height: h } = this.inset;
       const bottom = height - y - h;
       this.renderer.setViewport(x, bottom, w, h);
@@ -684,6 +696,9 @@ export class HandsScene {
   }
 
   dispose() {
+    this.disposed = true;
+    this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     this.controls.dispose();
     this.left.dispose();
     this.right.dispose();
@@ -692,6 +707,8 @@ export class HandsScene {
       object.geometry.dispose();
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) material.dispose();
     });
+    this.steel.dispose();
+    this.glow.dispose();
     this.key.shadow.map?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

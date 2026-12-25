@@ -133,3 +133,10 @@ export function formatNoteName(note: SelectedNote, accidental: AccidentalMode) {
 export function formatSolfege(note: SelectedNote, accidental: AccidentalMode) {
   return accidental === "flat" ? note.solfegeFlat : note.solfege;
 }
+
+export function formatNoteAria(note: SelectedNote, accidental: AccidentalMode = "sharp", hidePitch = false) {
+  const fingerText = note.fingerLabel === "0" ? "개방현" : `${note.fingerLabel}번 손가락`;
+  const position = `${note.stringName} ${fingerText}`;
+  if (hidePitch) return position;
+  return `${position}, ${formatSolfege(note, accidental)} ${formatNoteName(note, accidental)}`;
+}
